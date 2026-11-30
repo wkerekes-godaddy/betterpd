@@ -124,7 +124,7 @@ func (il *incidentList) clearSelection() {
 func (il *incidentList) triggeredIDs() []string {
 	var ids []string
 	for _, inc := range il.incidents {
-		if inc.Status == "triggered" {
+		if inc.Status == "triggered" && !strings.HasPrefix(inc.Title, "eSLA") {
 			ids = append(ids, inc.ID)
 		}
 	}
