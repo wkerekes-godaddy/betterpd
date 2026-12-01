@@ -1,10 +1,13 @@
 # Changelog
 
+## v0.2.2
+### 12/01/2026
+- Incident counter now persists across restarts (shows today's count from DB)
+
 ## v0.2.1
 ### 12/01/2026
 - Add `--today` flag to `betterpd stats` for quick daily summary
 - Fix incorrect avg/day calculation when using `--days 1`
-- Incident counter now persists across restarts (shows today's count from DB)
 
 ## v0.2.0
 ### 11/30/2026
