@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.0
+### 11/30/2026
+- Add incident history database — persistently tracks all incidents seen across sessions
+- Add `betterpd stats` command — view incident statistics with scorecard and breakdowns by service and day of week
+- Add `--days` and `--since` flags to `betterpd stats` for custom time ranges
+- Add session incident counter — tracks unique incidents seen during the session, toggle with `#`
+- Dropped Intel Mac (darwin/amd64) binary from releases — Apple Silicon only going forward
+
 ## v0.1.8
 ### 11/13/2026
 - Additional UX improvements and internal refinements

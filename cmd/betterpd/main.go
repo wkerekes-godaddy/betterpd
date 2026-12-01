@@ -12,6 +12,7 @@ import (
 	"betterpd/internal/blame"
 	"betterpd/internal/config"
 	"betterpd/internal/pd"
+	"betterpd/internal/stats"
 	"betterpd/internal/ui"
 	"betterpd/internal/updater"
 )
@@ -25,6 +26,9 @@ Usage:
   betterpd blame        Show on-call schedule changes
   betterpd blame --sync Force a fresh sync before showing changes
   betterpd blame --days N  Show changes from the last N days (default 30)
+  betterpd stats        Show incident statistics
+  betterpd stats --days N  Show stats from the last N days (default 30)
+  betterpd stats --since YYYY-MM-DD  Show stats since a specific date
   betterpd --config     Interactive setup (creates config file)
   betterpd --update     Update to the latest release
   betterpd --help       Show this help
@@ -73,6 +77,9 @@ func main() {
 		case "blame", "--blame":
 			runBlame()
 			return
+		case "stats", "--stats":
+			runStats()
+			return
 		default:
 			fmt.Fprintf(os.Stderr, "Unknown flag: %s\nRun 'betterpd --help' for usage.\n", os.Args[1])
 			os.Exit(1)
@@ -114,6 +121,14 @@ func main() {
 		}
 	}
 
+	incidentDB, err := stats.OpenDB()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Warning: could not open incident history: %v\n", err)
+	}
+	if incidentDB != nil {
+		defer incidentDB.Close()
+	}
+
 	app := ui.NewApp(ui.AppOptions{
 		Client:             client,
 		Scope:              scope,
@@ -123,6 +138,7 @@ func main() {
 		ScheduleMap:        scheduleMap,
 		BlameSyncInterval:  cfg.BlameSyncInterval.Duration,
 		BlameLookAheadDays: cfg.BlameLookAheadDays,
+		IncidentDB:         incidentDB,
 	})
 	p := tea.NewProgram(app, tea.WithAltScreen())
 
@@ -209,6 +225,45 @@ func runBlame() {
 	changes = blame.FilterChanges(changes, opts)
 
 	blame.DisplayChanges(changes, os.Stdout)
+}
+
+func runStats() {
+	fs := flag.NewFlagSet("stats", flag.ExitOnError)
+	days := fs.Int("days", 30, "Show stats from the last N days")
+	since := fs.String("since", "", "Show stats since a specific date (YYYY-MM-DD)")
+	fs.Parse(os.Args[2:])
+
+	var sinceTime time.Time
+	if *since != "" {
+		t, err := time.Parse("2006-01-02", *since)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Invalid date format: %s (expected YYYY-MM-DD)\n", *since)
+			os.Exit(1)
+		}
+		sinceTime = t
+	} else {
+		sinceTime = time.Now().Add(-time.Duration(*days) * 24 * time.Hour)
+	}
+
+	db, err := stats.OpenDB()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
+	defer db.Close()
+
+	s, err := db.QueryStats(sinceTime)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error querying stats: %v\n", err)
+		os.Exit(1)
+	}
+
+	displayDays := *days
+	if *since != "" {
+		displayDays = int(time.Since(sinceTime).Hours()/24) + 1
+	}
+	fmt.Printf("Incident Stats (last %d days)\n\n", displayDays)
+	stats.Display(os.Stdout, s)
 }
 
 func selfUpdate() {

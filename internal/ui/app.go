@@ -16,6 +16,7 @@ import (
 
 	"betterpd/internal/blame"
 	"betterpd/internal/pd"
+	"betterpd/internal/stats"
 	"betterpd/internal/updater"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -95,6 +96,11 @@ type App struct {
 	blameSyncInterval  time.Duration
 	blameLookAheadDays int
 
+	incidentDB      *stats.DB
+	seenIncidents   map[string]bool
+	incidentCounter int
+	showCounter     bool
+
 	cheatBuf      string
 	cheatLastKey  time.Time
 	autoAck       bool
@@ -118,6 +124,7 @@ type AppOptions struct {
 	ScheduleMap        map[string]string
 	BlameSyncInterval  time.Duration
 	BlameLookAheadDays int
+	IncidentDB         *stats.DB
 }
 
 func NewApp(opts AppOptions) *App {
@@ -130,6 +137,8 @@ func NewApp(opts AppOptions) *App {
 		status:             statusBar{orgName: opts.Client.OrgName()},
 		loading:            true,
 		snoozed:            make(map[string]time.Time),
+		incidentDB:         opts.IncidentDB,
+		seenIncidents:      make(map[string]bool),
 		version:            opts.Version,
 		scheduleIDs:        opts.ScheduleIDs,
 		scheduleMap:        opts.ScheduleMap,
@@ -169,6 +178,15 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.err = nil
 			a.applySnoozeState(msg.incidents)
 			a.list.setIncidents(msg.incidents)
+			for _, inc := range msg.incidents {
+				if !a.seenIncidents[inc.ID] {
+					a.seenIncidents[inc.ID] = true
+					a.incidentCounter++
+				}
+			}
+			if a.incidentDB != nil {
+				a.incidentDB.RecordIncidents(msg.incidents)
+			}
 			a.status.lastRefresh = time.Now()
 			a.status.count = len(msg.incidents)
 		}
@@ -343,6 +361,9 @@ func (a *App) handleListKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		a.status.scope = a.scope
 		a.loading = true
 		return a, a.fetchIncidents()
+	case "#":
+		a.showCounter = !a.showCounter
+		return a, nil
 	case "?":
 		a.view = viewHelp
 		return a, nil
@@ -457,6 +478,9 @@ func (a *App) View() string {
 	// Reserve space for the key hint bar and status bar
 	available := a.height - 3
 	contentStyle := lipgloss.NewStyle().Height(available).MaxHeight(available)
+
+	a.status.incidentsSeen = a.incidentCounter
+	a.status.showIncidentsSeen = a.showCounter
 
 	if a.mondayMode {
 		a.status.mondayQuip = mondayQuips[a.mondayIdx%len(mondayQuips)]

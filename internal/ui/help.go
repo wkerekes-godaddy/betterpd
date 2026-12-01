@@ -22,6 +22,7 @@ func (h helpOverlay) View() string {
 		{"esc", "Back"},
 		{"r", "Refresh"},
 		{"1/2/3", "Scope: mine/team/all"},
+		{"#", "Toggle incident counter"},
 		{"?", "Toggle help"},
 		{"q", "Quit"},
 	}

@@ -10,14 +10,16 @@ import (
 )
 
 type statusBar struct {
-	orgName     string
-	scope       pd.Scope
-	lastRefresh time.Time
-	count       int
-	width       int
-	message     string
-	messageTime time.Time
-	mondayQuip  string
+	orgName            string
+	scope              pd.Scope
+	lastRefresh        time.Time
+	count              int
+	width              int
+	message            string
+	messageTime        time.Time
+	mondayQuip         string
+	incidentsSeen      int
+	showIncidentsSeen  bool
 }
 
 func (s *statusBar) setMessage(msg string) {
@@ -27,6 +29,9 @@ func (s *statusBar) setMessage(msg string) {
 
 func (s statusBar) View() string {
 	left := fmt.Sprintf("[%s] %d incidents", s.scope, s.count)
+	if s.showIncidentsSeen {
+		left += fmt.Sprintf("  │  %d seen", s.incidentsSeen)
+	}
 
 	var middle string
 	if s.message != "" && time.Since(s.messageTime) < 5*time.Second {
