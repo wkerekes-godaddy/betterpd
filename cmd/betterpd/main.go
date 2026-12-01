@@ -29,6 +29,7 @@ Usage:
   betterpd stats        Show incident statistics
   betterpd stats --days N  Show stats from the last N days (default 30)
   betterpd stats --since YYYY-MM-DD  Show stats since a specific date
+  betterpd stats --today    Show stats for today only
   betterpd --config     Interactive setup (creates config file)
   betterpd --update     Update to the latest release
   betterpd --help       Show this help
@@ -231,10 +232,14 @@ func runStats() {
 	fs := flag.NewFlagSet("stats", flag.ExitOnError)
 	days := fs.Int("days", 30, "Show stats from the last N days")
 	since := fs.String("since", "", "Show stats since a specific date (YYYY-MM-DD)")
+	today := fs.Bool("today", false, "Show stats for today only")
 	fs.Parse(os.Args[2:])
 
 	var sinceTime time.Time
-	if *since != "" {
+	if *today {
+		y, m, d := time.Now().Date()
+		sinceTime = time.Date(y, m, d, 0, 0, 0, 0, time.Local)
+	} else if *since != "" {
 		t, err := time.Parse("2006-01-02", *since)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Invalid date format: %s (expected YYYY-MM-DD)\n", *since)
@@ -258,11 +263,17 @@ func runStats() {
 		os.Exit(1)
 	}
 
-	displayDays := *days
-	if *since != "" {
-		displayDays = int(time.Since(sinceTime).Hours()/24) + 1
+	var header string
+	if *today {
+		header = fmt.Sprintf("Incident Stats (today, %s)", time.Now().Format("Mon Jan 2"))
+	} else {
+		displayDays := *days
+		if *since != "" {
+			displayDays = int(time.Since(sinceTime).Hours()/24) + 1
+		}
+		header = fmt.Sprintf("Incident Stats (last %d days)", displayDays)
 	}
-	fmt.Printf("Incident Stats (last %d days)\n\n", displayDays)
+	fmt.Printf("%s\n\n", header)
 	stats.Display(os.Stdout, s)
 }
 

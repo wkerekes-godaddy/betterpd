@@ -110,7 +110,7 @@ type DayOfWeekCount struct {
 
 func (d *DB) QueryStats(since time.Time) (Stats, error) {
 	sinceStr := since.UTC().Format(time.RFC3339)
-	days := int(time.Since(since).Hours()/24) + 1
+	days := int(time.Since(since).Hours()/24)
 	if days < 1 {
 		days = 1
 	}
