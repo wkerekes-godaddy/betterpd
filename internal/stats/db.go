@@ -55,6 +55,14 @@ func (d *DB) Close() error {
 	return d.db.Close()
 }
 
+func (d *DB) CountToday() int {
+	y, m, day := time.Now().Date()
+	start := time.Date(y, m, day, 0, 0, 0, 0, time.Local).UTC().Format(time.RFC3339)
+	var count int
+	d.db.QueryRow(`SELECT COUNT(*) FROM incidents WHERE first_seen_at >= ?`, start).Scan(&count)
+	return count
+}
+
 func (d *DB) RecordIncidents(incidents []pd.Incident) error {
 	now := time.Now().UTC().Format(time.RFC3339)
 	tx, err := d.db.Begin()

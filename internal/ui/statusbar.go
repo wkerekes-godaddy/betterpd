@@ -30,7 +30,7 @@ func (s *statusBar) setMessage(msg string) {
 func (s statusBar) View() string {
 	left := fmt.Sprintf("[%s] %d incidents", s.scope, s.count)
 	if s.showIncidentsSeen {
-		left += fmt.Sprintf("  │  %d seen", s.incidentsSeen)
+		left += fmt.Sprintf("  │  %d today", s.incidentsSeen)
 	}
 
 	var middle string

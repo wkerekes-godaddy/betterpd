@@ -97,7 +97,6 @@ type App struct {
 	blameLookAheadDays int
 
 	incidentDB      *stats.DB
-	seenIncidents   map[string]bool
 	incidentCounter int
 	showCounter     bool
 
@@ -138,7 +137,6 @@ func NewApp(opts AppOptions) *App {
 		loading:            true,
 		snoozed:            make(map[string]time.Time),
 		incidentDB:         opts.IncidentDB,
-		seenIncidents:      make(map[string]bool),
 		version:            opts.Version,
 		scheduleIDs:        opts.ScheduleIDs,
 		scheduleMap:        opts.ScheduleMap,
@@ -178,14 +176,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.err = nil
 			a.applySnoozeState(msg.incidents)
 			a.list.setIncidents(msg.incidents)
-			for _, inc := range msg.incidents {
-				if !a.seenIncidents[inc.ID] {
-					a.seenIncidents[inc.ID] = true
-					a.incidentCounter++
-				}
-			}
 			if a.incidentDB != nil {
 				a.incidentDB.RecordIncidents(msg.incidents)
+				a.incidentCounter = a.incidentDB.CountToday()
 			}
 			a.status.lastRefresh = time.Now()
 			a.status.count = len(msg.incidents)
