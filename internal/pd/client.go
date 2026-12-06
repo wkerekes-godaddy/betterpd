@@ -4,8 +4,11 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/PagerDuty/go-pagerduty"
 )
@@ -324,4 +327,79 @@ func convertIncident(inc pagerduty.Incident) Incident {
 	// an ordinary ack. Snooze state is tracked client-side instead; see App.
 
 	return i
+}
+
+const (
+	maxAlerts       = 10
+	alertDetailsCap = 2000
+	truncatedMarker = "... (truncated)"
+)
+
+// GetIncidentAlerts returns up to 10 alerts for an incident (single request).
+func (c *Client) GetIncidentAlerts(ctx context.Context, incidentID string) ([]Alert, error) {
+	resp, err := c.api.ListIncidentAlertsWithContext(ctx, incidentID, pagerduty.ListIncidentAlertsOptions{Limit: maxAlerts})
+	if err != nil {
+		return nil, fmt.Errorf("listing alerts for incident %s: %w", incidentID, err)
+	}
+	alerts := make([]Alert, 0, len(resp.Alerts))
+	for _, a := range resp.Alerts {
+		alerts = append(alerts, convertAlert(a))
+	}
+	return alerts, nil
+}
+
+func convertAlert(a pagerduty.IncidentAlert) Alert {
+	return Alert{
+		ID:        a.ID,
+		Summary:   a.Summary,
+		Severity:  a.Severity,
+		Status:    a.Status,
+		CreatedAt: a.CreatedAt,
+		Details:   flattenBody(a.Body, alertDetailsCap),
+	}
+}
+
+// flattenBody renders a nested body as sorted "key: value" lines with dotted
+// keys, truncated to maxBytes on a rune boundary.
+func flattenBody(body map[string]interface{}, maxBytes int) string {
+	var lines []string
+	flattenInto(&lines, "", body)
+	out := strings.Join(lines, "\n")
+	if len(out) <= maxBytes {
+		return out
+	}
+	cut := maxBytes
+	if cut < 0 {
+		cut = 0
+	}
+	for cut > 0 && !utf8.RuneStart(out[cut]) {
+		cut--
+	}
+	return out[:cut] + truncatedMarker
+}
+
+func flattenInto(lines *[]string, prefix string, v interface{}) {
+	join := func(k string) string {
+		if prefix == "" {
+			return k
+		}
+		return prefix + "." + k
+	}
+	switch t := v.(type) {
+	case map[string]interface{}:
+		keys := make([]string, 0, len(t))
+		for k := range t {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			flattenInto(lines, join(k), t[k])
+		}
+	case []interface{}:
+		for i, e := range t {
+			flattenInto(lines, join(strconv.Itoa(i)), e)
+		}
+	default:
+		*lines = append(*lines, fmt.Sprintf("%s: %v", prefix, t))
+	}
 }
