@@ -20,6 +20,36 @@ type Config struct {
 	ScheduleNames      []string `toml:"schedule_names"`
 	BlameSyncInterval  Duration `toml:"blame_sync_interval"`
 	BlameLookAheadDays int      `toml:"blame_look_ahead_days"`
+	TriageDir          string   `toml:"triage_dir"`
+	TriageCommand      string   `toml:"triage_command"`
+}
+
+// ResolvedTriageCommand returns the configured triage command, defaulting to "claude".
+func (c *Config) ResolvedTriageCommand() string {
+	if c.TriageCommand == "" {
+		return "claude"
+	}
+	return c.TriageCommand
+}
+
+// ResolvedTriageDir returns the triage directory with a leading ~/ expanded,
+// or "" (use the current directory) if unset, missing, or not a directory.
+func (c *Config) ResolvedTriageDir() string {
+	dir := c.TriageDir
+	if dir == "" {
+		return ""
+	}
+	if dir == "~" || strings.HasPrefix(dir, "~/") {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return ""
+		}
+		dir = filepath.Join(home, strings.TrimPrefix(dir, "~"))
+	}
+	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+		return ""
+	}
+	return dir
 }
 
 type Duration struct {

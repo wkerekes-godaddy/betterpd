@@ -14,6 +14,7 @@ var commonKeyHints = []keyHint{
 	{"x", "resolve"},
 	{"s", "snooze"},
 	{"o", "open"},
+	{"t", "triage"},
 	{"enter", "detail"},
 	{"?", "help"},
 	{"q", "quit"},

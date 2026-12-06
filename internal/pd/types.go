@@ -68,3 +68,8 @@ type ScheduleAuditRecord struct {
 	ScheduleID    string
 	ScheduleName  string
 }
+
+// Alert is a trimmed view of a PagerDuty incident alert.
+type Alert struct {
+	ID, Summary, Severity, Status, CreatedAt, Details string
+}

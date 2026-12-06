@@ -37,7 +37,7 @@ func (d incidentDetail) View() string {
 	b.WriteString(labelStyle.Render("Created:") + " " + inc.CreatedAt.Format("2006-01-02 15:04:05 MST") + "\n")
 	b.WriteString(labelStyle.Render("URL:") + " " + inc.HTMLURL + "\n")
 
-	b.WriteString("\n" + styleHelp.Render("a=ack  x=resolve  s=snooze  o=open  esc=back"))
+	b.WriteString("\n" + styleHelp.Render("a=ack  x=resolve  s=snooze  o=open  t=triage  esc=back"))
 
 	return b.String()
 }

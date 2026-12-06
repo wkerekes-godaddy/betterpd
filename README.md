@@ -69,6 +69,7 @@ betterpd --help       # show help
 | `x` | Resolve selected/current incident(s) |
 | `s` | Snooze (pick duration) |
 | `o` | Open incident in browser |
+| `t` | Triage with Claude |
 | `enter` | View incident details |
 | `esc` | Back / close overlay |
 | `r` | Force refresh |
@@ -98,3 +99,18 @@ default_scope = "mine"
 ```
 
 * Snoozing an alert is questionable at best.  Sometimes it works, sometimes it doesn't.  This might be a limit of the API.
+
+## Claude triage
+
+Press `t` on an incident (list or detail view) to launch an interactive Claude Code session seeded with that incident and its alerts. When you exit Claude, the dashboard resumes and refreshes.
+
+Config keys:
+
+- `triage_dir`: directory to run Claude in, so it picks up that directory's CLAUDE.md, MCP servers and skills. A leading `~/` is expanded. Defaults to the directory betterpd was started in. If the path is missing or not a directory, betterpd falls back to that directory without an error.
+- `triage_command`: one executable name or path (default `claude`). No arguments are allowed, so `claude --model x` reports "triage command not found". Use a wrapper script for extra flags.
+
+Requires the Claude Code CLI to be installed and logged in.
+
+### Security
+
+The prompt includes text from PagerDuty (incident titles and alert bodies) that anyone who can fire an alert may control. betterpd marks it as untrusted data and strips control characters, but that reduces prompt injection and cannot prevent it. The real control is Claude Code's permission settings in `triage_dir`: avoid pre-approving broad tools there (shell with curl, WebFetch, file Read, write tools). betterpd removes `PAGERDUTY_TOKEN` from the environment it gives Claude, but the token stored in `~/.config/betterpd/config.toml` can still be read by any tool that is allowed to read files, so scope file access in `triage_dir` accordingly.
