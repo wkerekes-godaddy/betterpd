@@ -108,7 +108,7 @@ func TestPromptStatesReadOnly(t *testing.T) {
 }
 
 func TestPromptSanitisesControlChars(t *testing.T) {
-	for _, c := range []string{" ", " ", "\u0085", "\v", "\f", "\x00", "\x1b"} {
+	for _, c := range []string{"\u2028", "\u2029", "\u0085", "\v", "\f", "\x00", "\x1b"} {
 		h := inc()
 		h.Title = "a" + c + "b"
 		a := []pd.Alert{{Summary: "s" + c + "t", Details: "d" + c + "e"}}
@@ -157,5 +157,20 @@ func TestPromptFramingAndOrder(t *testing.T) {
 	}
 	if p[0] == '-' {
 		t.Error("leading dash")
+	}
+}
+
+func TestPromptStripsFormatChars(t *testing.T) {
+	h := inc()
+	h.Title = "a\u200Bb\u202Ec\U000E0041d"
+	a := []pd.Alert{{Summary: "x\u200By", Severity: "s\u202Et", Status: "q\U000E0041r", Details: "m\u200Bn"}}
+	p := BuildPrompt(h, a, nil, now)
+	for _, r := range []rune{'\u200B', '\u202E', '\U000E0041'} {
+		if strings.ContainsRune(p, r) {
+			t.Fatalf("prompt contains %U", r)
+		}
+	}
+	if !strings.Contains(p, "a b c d") || !strings.Contains(p, "x y") {
+		t.Fatalf("not replaced by spaces: %q", p)
 	}
 }

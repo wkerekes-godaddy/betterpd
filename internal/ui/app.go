@@ -58,7 +58,7 @@ type triageReadyMsg struct {
 	err    error
 }
 
-type triageDoneMsg struct{}
+type triageDoneMsg struct{ err error }
 
 type updateAvailableMsg struct{ version string }
 
@@ -237,9 +237,12 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.triaging = false
 		prompt := triage.BuildPrompt(msg.inc, msg.alerts, msg.err, time.Now())
 		c := triageExecCmd(a.triageCommand, a.triageDir, prompt)
-		return a, tea.ExecProcess(c, func(err error) tea.Msg { return triageDoneMsg{} })
+		return a, tea.ExecProcess(c, func(err error) tea.Msg { return triageDoneMsg{err: err} })
 
 	case triageDoneMsg:
+		if msg.err != nil {
+			a.status.setMessage(styleError.Render("Error: triage command failed: " + msg.err.Error()))
+		}
 		return a, a.fetchIncidents()
 
 	case oncallFetchedMsg:
@@ -900,7 +903,20 @@ var isWSL = sync.OnceValue(func() bool {
 func triageExecCmd(command, dir, prompt string) *exec.Cmd {
 	c := exec.Command(command, prompt)
 	c.Dir = dir
+	c.Env = triageEnv(os.Environ())
 	return c
+}
+
+// triageEnv drops PAGERDUTY_TOKEN so Claude never inherits the API token.
+func triageEnv(env []string) []string {
+	out := make([]string, 0, len(env))
+	for _, e := range env {
+		if strings.HasPrefix(e, "PAGERDUTY_TOKEN=") {
+			continue
+		}
+		out = append(out, e)
+	}
+	return out
 }
 
 // startTriage checks that the command exists, then fetches the incident's

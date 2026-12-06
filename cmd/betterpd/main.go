@@ -41,6 +41,7 @@ Keybindings:
   x                     Resolve selected/current incident(s)
   s                     Snooze (pick duration)
   o                     Open incident in browser
+  t                     Triage with Claude
   enter                 View incident details
   esc                   Back / close overlay
   r                     Force refresh

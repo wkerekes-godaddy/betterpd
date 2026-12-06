@@ -18,8 +18,12 @@ refresh_interval = "30s"
 default_scope = "mine"
 
 # Directory where the `t` key launches Claude, so it picks up that
-# directory's CLAUDE.md, MCP servers and skills. Defaults to the current directory.
-# triage_dir = "~/claude/sre-support"
+# directory's CLAUDE.md, MCP servers and skills. A leading ~/ is expanded.
+# Defaults to the directory betterpd was started in, and falls back to it
+# without an error if this path is missing or not a directory.
+# triage_dir = "~/path/to/your/sre-repo"
 
-# Command used for triage. Defaults to "claude".
+# Command used for triage: one executable name or path, no arguments
+# (use a wrapper script for extra flags). Defaults to "claude".
+# Claude must be installed and logged in.
 # triage_command = "claude"

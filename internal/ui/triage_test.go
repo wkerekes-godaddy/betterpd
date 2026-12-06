@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -112,5 +113,67 @@ func TestTriageDoneRefreshes(t *testing.T) {
 	a := &App{}
 	if _, cmd := a.Update(triageDoneMsg{}); cmd == nil {
 		t.Fatal("expected refresh cmd")
+	}
+}
+
+func TestTriageExecCmdDropsToken(t *testing.T) {
+	t.Setenv("PAGERDUTY_TOKEN", "secret-xyz")
+	t.Setenv("BETTERPD_TEST_KEEP", "1")
+	c := triageExecCmd("claude", "", "p")
+	keep, path := false, false
+	for _, e := range c.Env {
+		if strings.HasPrefix(e, "PAGERDUTY_TOKEN=") {
+			t.Fatal("token leaked")
+		}
+		if e == "BETTERPD_TEST_KEEP=1" {
+			keep = true
+		}
+		if strings.HasPrefix(e, "PATH=") {
+			path = true
+		}
+	}
+	if !keep || !path {
+		t.Fatalf("env missing keep=%v path=%v", keep, path)
+	}
+}
+
+func TestTriageFakeClaudeEnvHasNoToken(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell script test")
+	}
+	t.Setenv("PAGERDUTY_TOKEN", "secret-xyz")
+	t.Setenv("BETTERPD_TEST_KEEP", "1")
+	script := filepath.Join(t.TempDir(), "claude")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\n/usr/bin/env\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	out, err := triageExecCmd(script, "", "p").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(out), "PAGERDUTY_TOKEN") || strings.Contains(string(out), "secret-xyz") {
+		t.Fatal("token visible to child")
+	}
+	if !strings.Contains(string(out), "BETTERPD_TEST_KEEP=1") {
+		t.Fatal("other env var missing")
+	}
+}
+
+func TestTriageDoneShowsError(t *testing.T) {
+	a := &App{}
+	_, cmd := a.Update(triageDoneMsg{err: errors.New("boom")})
+	if cmd == nil {
+		t.Fatal("expected refresh cmd")
+	}
+	if !strings.Contains(a.status.message, "triage command failed") || !strings.Contains(a.status.message, "boom") {
+		t.Fatalf("message = %q", a.status.message)
+	}
+}
+
+func TestTriageDoneNoErrorNoMessage(t *testing.T) {
+	a := &App{}
+	_, cmd := a.Update(triageDoneMsg{})
+	if cmd == nil || a.status.message != "" {
+		t.Fatalf("cmd=%v message=%q", cmd, a.status.message)
 	}
 }

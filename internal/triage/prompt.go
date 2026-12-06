@@ -18,10 +18,10 @@ const (
 var neutralise = strings.NewReplacer("===", "= = =")
 
 // clean maps every control character (including NUL, ESC, \v, \f, U+0085)
-// plus U+2028/U+2029 to a space and defuses the block marker text.
+// plus U+2028/U+2029 and Unicode format characters (zero-width, bidi, tags) to a space and defuses the block marker text.
 func clean(s string) string {
 	s = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || r == '\u2028' || r == '\u2029' {
 			return ' '
 		}
 		return r
