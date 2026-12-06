@@ -107,6 +107,7 @@ type App struct {
 
 	triageCommand string
 	triageDir     string
+	triaging      bool
 
 	incidentDB      *stats.DB
 	incidentCounter int
@@ -233,6 +234,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, a.fetchIncidents()
 
 	case triageReadyMsg:
+		a.triaging = false
 		prompt := triage.BuildPrompt(msg.inc, msg.alerts, msg.err, time.Now())
 		c := triageExecCmd(a.triageCommand, a.triageDir, prompt)
 		return a, tea.ExecProcess(c, func(err error) tea.Msg { return triageDoneMsg{} })
@@ -904,10 +906,15 @@ func triageExecCmd(command, dir, prompt string) *exec.Cmd {
 // startTriage checks that the command exists, then fetches the incident's
 // alerts (best effort) and yields a triageReadyMsg.
 func (a *App) startTriage(inc pd.Incident) tea.Cmd {
+	if a.triaging {
+		return nil
+	}
 	if _, err := exec.LookPath(a.triageCommand); err != nil {
 		a.status.setMessage(styleError.Render("Error: triage command not found: " + a.triageCommand))
 		return nil
 	}
+	a.triaging = true
+	a.status.setMessage(styleSuccess.Render("Fetching alerts for Claude triage..."))
 	client := a.client
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

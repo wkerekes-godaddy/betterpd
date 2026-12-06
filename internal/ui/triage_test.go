@@ -2,12 +2,14 @@ package ui
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 
 	"betterpd/internal/pd"
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 const testPrompt = "-weird \"quoted\" 'single'\nsecond line $HOME"
@@ -61,3 +63,54 @@ func TestTriageExecCmdRunsFakeClaude(t *testing.T) {
 }
 
 func pdIncidentForTest() pd.Incident { return pd.Incident{ID: "P1"} }
+
+func shPath(t *testing.T) string {
+	p, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("no sh")
+	}
+	return p
+}
+
+func TestStartTriageGuardsRepeatPress(t *testing.T) {
+	a := &App{triageCommand: shPath(t)}
+	if a.startTriage(pdIncidentForTest()) == nil {
+		t.Fatal("first call should return a cmd")
+	}
+	if a.startTriage(pdIncidentForTest()) != nil {
+		t.Fatal("second call while in flight should return nil")
+	}
+}
+
+func TestTriageReadyClearsGuard(t *testing.T) {
+	a := &App{triageCommand: shPath(t)}
+	a.startTriage(pdIncidentForTest())
+	_, cmd := a.Update(triageReadyMsg{inc: pdIncidentForTest()})
+	if cmd == nil {
+		t.Fatal("expected exec cmd")
+	}
+	if a.triaging {
+		t.Fatal("triaging should be cleared")
+	}
+	if a.startTriage(pdIncidentForTest()) == nil {
+		t.Fatal("expected cmd after clear")
+	}
+}
+
+func TestTriageKeyNoIncidentIsNoop(t *testing.T) {
+	a := &App{triageCommand: shPath(t), list: newIncidentList()}
+	key := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'t'}}
+	if _, cmd := a.handleListKey(key); cmd != nil || a.triaging {
+		t.Fatal("list: expected no-op")
+	}
+	if _, cmd := a.handleDetailKey(key); cmd != nil || a.triaging {
+		t.Fatal("detail: expected no-op")
+	}
+}
+
+func TestTriageDoneRefreshes(t *testing.T) {
+	a := &App{}
+	if _, cmd := a.Update(triageDoneMsg{}); cmd == nil {
+		t.Fatal("expected refresh cmd")
+	}
+}
