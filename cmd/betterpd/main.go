@@ -140,6 +140,8 @@ func main() {
 		BlameSyncInterval:  cfg.BlameSyncInterval.Duration,
 		BlameLookAheadDays: cfg.BlameLookAheadDays,
 		IncidentDB:         incidentDB,
+		TriageCommand:      cfg.ResolvedTriageCommand(),
+		TriageDir:          cfg.ResolvedTriageDir(),
 	})
 	p := tea.NewProgram(app, tea.WithAltScreen())
 

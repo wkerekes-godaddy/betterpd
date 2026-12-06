@@ -17,6 +17,7 @@ import (
 	"betterpd/internal/blame"
 	"betterpd/internal/pd"
 	"betterpd/internal/stats"
+	"betterpd/internal/triage"
 	"betterpd/internal/updater"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -50,6 +51,14 @@ type actionCompleteMsg struct {
 	snoozedIDs   []string
 	snoozedUntil time.Time
 }
+
+type triageReadyMsg struct {
+	inc    pd.Incident
+	alerts []pd.Alert
+	err    error
+}
+
+type triageDoneMsg struct{}
 
 type updateAvailableMsg struct{ version string }
 
@@ -96,6 +105,9 @@ type App struct {
 	blameSyncInterval  time.Duration
 	blameLookAheadDays int
 
+	triageCommand string
+	triageDir     string
+
 	incidentDB      *stats.DB
 	incidentCounter int
 	showCounter     bool
@@ -115,6 +127,8 @@ type App struct {
 }
 
 type AppOptions struct {
+	TriageCommand      string
+	TriageDir          string
 	Client             *pd.Client
 	Scope              pd.Scope
 	Interval           time.Duration
@@ -142,6 +156,8 @@ func NewApp(opts AppOptions) *App {
 		scheduleMap:        opts.ScheduleMap,
 		blameSyncInterval:  opts.BlameSyncInterval,
 		blameLookAheadDays: opts.BlameLookAheadDays,
+		triageCommand:      opts.TriageCommand,
+		triageDir:          opts.TriageDir,
 	}
 }
 
@@ -214,6 +230,14 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				a.snoozed[id] = msg.snoozedUntil
 			}
 		}
+		return a, a.fetchIncidents()
+
+	case triageReadyMsg:
+		prompt := triage.BuildPrompt(msg.inc, msg.alerts, msg.err, time.Now())
+		c := triageExecCmd(a.triageCommand, a.triageDir, prompt)
+		return a, tea.ExecProcess(c, func(err error) tea.Msg { return triageDoneMsg{} })
+
+	case triageDoneMsg:
 		return a, a.fetchIncidents()
 
 	case oncallFetchedMsg:
@@ -330,6 +354,10 @@ func (a *App) handleListKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if inc := a.list.currentIncident(); inc != nil {
 			return a, openBrowser(inc.HTMLURL)
 		}
+	case "t":
+		if inc := a.list.currentIncident(); inc != nil {
+			return a, a.startTriage(*inc)
+		}
 	case "enter":
 		if inc := a.list.currentIncident(); inc != nil {
 			a.detail.incident = inc
@@ -386,6 +414,10 @@ func (a *App) handleDetailKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "o":
 		if a.detail.incident != nil {
 			return a, openBrowser(a.detail.incident.HTMLURL)
+		}
+	case "t":
+		if a.detail.incident != nil {
+			return a, a.startTriage(*a.detail.incident)
 		}
 	}
 	return a, nil
@@ -860,6 +892,30 @@ var isWSL = sync.OnceValue(func() bool {
 	lower := strings.ToLower(string(data))
 	return strings.Contains(lower, "microsoft") || strings.Contains(lower, "wsl")
 })
+
+// triageExecCmd builds the Claude command. The prompt is passed as a single
+// argument, never through a shell. An empty dir means the current directory.
+func triageExecCmd(command, dir, prompt string) *exec.Cmd {
+	c := exec.Command(command, prompt)
+	c.Dir = dir
+	return c
+}
+
+// startTriage checks that the command exists, then fetches the incident's
+// alerts (best effort) and yields a triageReadyMsg.
+func (a *App) startTriage(inc pd.Incident) tea.Cmd {
+	if _, err := exec.LookPath(a.triageCommand); err != nil {
+		a.status.setMessage(styleError.Render("Error: triage command not found: " + a.triageCommand))
+		return nil
+	}
+	client := a.client
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		alerts, err := client.GetIncidentAlerts(ctx, inc.ID)
+		return triageReadyMsg{inc: inc, alerts: alerts, err: err}
+	}
+}
 
 func openBrowser(url string) tea.Cmd {
 	var c *exec.Cmd

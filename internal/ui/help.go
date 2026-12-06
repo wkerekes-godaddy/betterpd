@@ -18,6 +18,7 @@ func (h helpOverlay) View() string {
 		{"x", "Resolve"},
 		{"s", "Snooze"},
 		{"o", "Open in browser"},
+		{"t", "Triage with Claude"},
 		{"enter", "View details"},
 		{"esc", "Back"},
 		{"r", "Refresh"},

@@ -98,3 +98,14 @@ default_scope = "mine"
 ```
 
 * Snoozing an alert is questionable at best.  Sometimes it works, sometimes it doesn't.  This might be a limit of the API.
+
+## Claude triage
+
+Press `t` on an incident (list or detail view) to launch an interactive Claude Code session seeded with that incident and its alerts. When you exit Claude, the dashboard resumes and refreshes.
+
+Config keys:
+
+- `triage_dir`: directory to run Claude in. Claude picks up that directory's CLAUDE.md, MCP servers and skills.
+- `triage_command`: command to run (default `claude`).
+
+Requires the Claude Code CLI to be installed.

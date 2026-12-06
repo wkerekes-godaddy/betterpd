@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.3.0
+### 12/05/2026
+- Add `t` key to triage the highlighted incident with Claude: launches an interactive Claude Code session seeded with the incident and its alerts
+- Add `triage_dir` and `triage_command` config options
+
 ## v0.2.2
 ### 12/01/2026
 - Incident counter now persists across restarts (shows today's count from DB)

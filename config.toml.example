@@ -16,3 +16,10 @@ refresh_interval = "30s"
 
 # Default scope: "mine", "team", or "all"
 default_scope = "mine"
+
+# Directory where the `t` key launches Claude, so it picks up that
+# directory's CLAUDE.md, MCP servers and skills. Defaults to the current directory.
+# triage_dir = "~/claude/sre-support"
+
+# Command used for triage. Defaults to "claude".
+# triage_command = "claude"
