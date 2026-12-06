@@ -25,17 +25,24 @@ func TestFlattenBodySlices(t *testing.T) {
 }
 
 func TestFlattenBodyTruncates(t *testing.T) {
-	body := map[string]interface{}{}
-	for i := 0; i < 100; i++ {
-		body[strings.Repeat("k", 5)+string(rune('a'+i%26))+string(rune('A'+i/26))] = strings.Repeat("é", 50)
-	}
 	const marker = "... (truncated)"
-	got := flattenBody(body, 101)
-	if len(got) > 101+len(marker) || !strings.HasSuffix(got, marker) {
-		t.Fatalf("bad truncation: len=%d", len(got))
+	// Line is "k: " (3 bytes) + 3-byte runes, so a cut at 100 lands mid-rune.
+	body := map[string]interface{}{"k": strings.Repeat("\u20ac", 100)}
+	full := flattenBody(body, 1<<20)
+	const maxBytes = 100
+	if utf8.RuneStart(full[maxBytes]) {
+		t.Fatal("test setup: cut must land mid-rune")
+	}
+	got := flattenBody(body, maxBytes)
+	if !strings.HasSuffix(got, marker) {
+		t.Fatalf("missing marker: %q", got)
 	}
 	if !utf8.ValidString(got) {
 		t.Fatal("invalid UTF-8")
+	}
+	prefix := strings.TrimSuffix(got, marker)
+	if !strings.HasPrefix(full, prefix) || len(prefix) > maxBytes || len(prefix) < maxBytes-3 {
+		t.Fatalf("bad prefix len=%d", len(prefix))
 	}
 }
 
