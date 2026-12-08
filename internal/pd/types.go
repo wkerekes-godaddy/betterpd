@@ -15,7 +15,7 @@ func (s Scope) String() string {
 	case ScopeMine:
 		return "Mine"
 	case ScopeTeam:
-		return "My Teams"
+		return "Watchlist"
 	case ScopeAll:
 		return "All"
 	default:
@@ -43,6 +43,7 @@ func (i Incident) IsSnoozed() bool {
 type OnCallEntry struct {
 	ScheduleName string
 	UserName     string
+	UserID       string
 	EndTime      time.Time
 }
 

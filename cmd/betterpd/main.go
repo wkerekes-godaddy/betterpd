@@ -39,12 +39,14 @@ Keybindings:
   space                 Toggle select (for batch actions)
   a                     Acknowledge selected/current incident(s)
   x                     Resolve selected/current incident(s)
+  p                     Push to backup on-call
+  B                     Toggle break mode (auto-push to backup)
   s                     Snooze (pick duration)
   o                     Open incident in browser
   enter                 View incident details
   esc                   Back / close overlay
   r                     Force refresh
-  1/2/3                 Switch scope: mine / team / all
+  1/2/3                 Switch scope: mine / watchlist / all
   ?                     Show keybindings help
   q, ctrl+c            Quit
 
@@ -57,7 +59,7 @@ Configuration:
   Config file format:
     token = "your-pagerduty-api-token"
     refresh_interval = "30s"
-    default_scope = "mine"    # mine, team, or all
+    default_scope = "mine"    # mine, team (watchlist), or all
 `
 
 func main() {
@@ -122,6 +124,17 @@ func main() {
 		}
 	}
 
+	if len(cfg.Services) > 0 {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		serviceIDs, err := client.FindServiceIDs(ctx, cfg.Services)
+		cancel()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Warning: could not look up services: %v\n", err)
+		} else {
+			client.SetServiceIDs(serviceIDs)
+		}
+	}
+
 	incidentDB, err := stats.OpenDB()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Warning: could not open incident history: %v\n", err)
@@ -137,6 +150,7 @@ func main() {
 		Version:            version,
 		ScheduleIDs:        scheduleIDs,
 		ScheduleMap:        scheduleMap,
+		ScheduleNames:      cfg.ScheduleNames,
 		BlameSyncInterval:  cfg.BlameSyncInterval.Duration,
 		BlameLookAheadDays: cfg.BlameLookAheadDays,
 		IncidentDB:         incidentDB,

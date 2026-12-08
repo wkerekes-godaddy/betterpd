@@ -91,6 +91,7 @@ type App struct {
 	updateAvailable  string
 	scheduleIDs      []string
 	scheduleMap      map[string]string
+	scheduleNames    []string
 	oncall           []pd.OnCallEntry
 
 	blameSyncInterval  time.Duration
@@ -121,6 +122,7 @@ type AppOptions struct {
 	Version            string
 	ScheduleIDs        []string
 	ScheduleMap        map[string]string
+	ScheduleNames      []string
 	BlameSyncInterval  time.Duration
 	BlameLookAheadDays int
 	IncidentDB         *stats.DB
@@ -140,6 +142,7 @@ func NewApp(opts AppOptions) *App {
 		version:            opts.Version,
 		scheduleIDs:        opts.ScheduleIDs,
 		scheduleMap:        opts.ScheduleMap,
+		scheduleNames:      opts.ScheduleNames,
 		blameSyncInterval:  opts.BlameSyncInterval,
 		blameLookAheadDays: opts.BlameLookAheadDays,
 	}
@@ -183,8 +186,15 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.status.lastRefresh = time.Now()
 			a.status.count = len(msg.incidents)
 		}
+		var cmds []tea.Cmd
 		if cmd := a.autoAction(); cmd != nil {
-			return a, cmd
+			cmds = append(cmds, cmd)
+		}
+		if cmd := a.breakAction(); cmd != nil {
+			cmds = append(cmds, cmd)
+		}
+		if len(cmds) > 0 {
+			return a, tea.Batch(cmds...)
 		}
 		return a, nil
 
@@ -319,6 +329,40 @@ func (a *App) handleListKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if len(ids) > 0 {
 			return a, a.resolve(ids)
 		}
+	case "p":
+		ids := a.list.selectedIDs()
+		if len(ids) > 0 {
+			userID, userName := a.backupOnCallUserID()
+			if userID == "" {
+				a.status.setMessage(styleError.Render("No backup on-call user found"))
+				return a, nil
+			}
+			return a, a.reassign(ids, userID, userName)
+		}
+	// case "P":
+	// 	ids := a.list.triggeredIDs()
+	// 	if len(ids) > 0 {
+	// 		userID, userName := a.backupOnCallUserID()
+	// 		if userID == "" {
+	// 			a.status.setMessage(styleError.Render("No backup on-call user found"))
+	// 			return a, nil
+	// 		}
+	// 		return a, a.reassign(ids, userID, userName)
+	// 	}
+	case "B":
+		a.coffeeBreak = !a.coffeeBreak
+		if a.coffeeBreak {
+			userID, _ := a.backupOnCallUserID()
+			if userID == "" {
+				a.coffeeBreak = false
+				a.status.setMessage(styleError.Render("Cannot enter break mode: no backup on-call user found"))
+				return a, nil
+			}
+			a.status.setMessage(styleCoffee.Render("Break mode ON — alerts will be pushed to backup"))
+			return a, a.breakModePush()
+		}
+		a.status.setMessage(styleSuccess.Render("Break mode OFF"))
+		return a, nil
 	case "s":
 		if a.list.currentIncident() != nil {
 			a.prevView = viewList
@@ -376,6 +420,15 @@ func (a *App) handleDetailKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "x":
 		if a.detail.incident != nil {
 			return a, a.resolve([]string{a.detail.incident.ID})
+		}
+	case "p":
+		if a.detail.incident != nil {
+			userID, userName := a.backupOnCallUserID()
+			if userID == "" {
+				a.status.setMessage(styleError.Render("No backup on-call user found"))
+				return a, nil
+			}
+			return a, a.reassign([]string{a.detail.incident.ID}, userID, userName)
 		}
 	case "s":
 		if a.detail.incident != nil {
@@ -448,7 +501,7 @@ func (a *App) View() string {
 			header += " " + styleCheatActive.Render("[CRUISE CTRL]")
 		}
 		if a.coffeeBreak {
-			header += " " + styleCoffee.Render(" [☕]")
+			header += " " + styleCoffee.Render("[☕ BREAK]")
 		}
 		if a.updateAvailable != "" {
 			header += " " + styleUpdateBanner.Render("Update available: "+a.updateAvailable+" — run betterpd --update")
@@ -611,6 +664,53 @@ func (a *App) resolve(ids []string) tea.Cmd {
 	}
 }
 
+func (a *App) backupOnCallUserID() (userID string, userName string) {
+	if len(a.scheduleNames) < 2 || len(a.oncall) == 0 {
+		return "", ""
+	}
+	backupName := a.scheduleNames[1]
+	for _, oc := range a.oncall {
+		if strings.Contains(oc.ScheduleName, backupName) {
+			return oc.UserID, oc.UserName
+		}
+	}
+	return "", ""
+}
+
+func (a *App) reassign(ids []string, userID string, userName string) tea.Cmd {
+	client := a.client
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), apiTimeout)
+		defer cancel()
+		err := client.Reassign(ctx, ids, userID)
+		return actionCompleteMsg{action: fmt.Sprintf("Pushed %d incident(s) to %s", len(ids), userName), err: err}
+	}
+}
+
+func (a *App) breakModePush() tea.Cmd {
+	userID, userName := a.backupOnCallUserID()
+	if userID == "" {
+		return nil
+	}
+	var ids []string
+	for _, inc := range a.list.allIncidents() {
+		if inc.Status == "triggered" && inc.AssignedTo != userName {
+			ids = append(ids, inc.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	return a.reassign(ids, userID, userName)
+}
+
+func (a *App) breakAction() tea.Cmd {
+	if !a.coffeeBreak {
+		return nil
+	}
+	return a.breakModePush()
+}
+
 func (a *App) snoozeIncidents(ids []string, duration time.Duration) tea.Cmd {
 	client := a.client
 	return func() tea.Msg {
@@ -754,10 +854,16 @@ func (a *App) checkCheatCode(msg tea.KeyMsg) tea.Cmd {
 		a.coffeeBreak = !a.coffeeBreak
 		a.cheatBuf = ""
 		if a.coffeeBreak {
-			a.status.setMessage(styleCoffee.Render("Coffee break!"))
-		} else {
-			a.status.setMessage(styleSuccess.Render("Back to work"))
+			userID, _ := a.backupOnCallUserID()
+			if userID == "" {
+				a.coffeeBreak = false
+				a.status.setMessage(styleError.Render("Cannot enter break mode: no backup on-call user found"))
+				return swallowKey
+			}
+			a.status.setMessage(styleCoffee.Render("Break mode ON — alerts will be pushed to backup"))
+			return a.breakModePush()
 		}
+		a.status.setMessage(styleSuccess.Render("Break mode OFF"))
 		return swallowKey
 	case strings.HasSuffix(a.cheatBuf, "bpdfine"):
 		a.cheatBuf = ""

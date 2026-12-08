@@ -121,6 +121,10 @@ func (il *incidentList) clearSelection() {
 	il.selected = make(map[string]bool)
 }
 
+func (il *incidentList) allIncidents() []pd.Incident {
+	return il.incidents
+}
+
 func (il *incidentList) triggeredIDs() []string {
 	var ids []string
 	for _, inc := range il.incidents {

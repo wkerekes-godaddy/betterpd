@@ -11,11 +11,12 @@ import (
 )
 
 type Client struct {
-	api     *pagerduty.Client
-	userID  string
-	email   string
-	teamIDs []string
-	orgName string
+	api        *pagerduty.Client
+	userID     string
+	email      string
+	teamIDs    []string
+	serviceIDs []string
+	orgName    string
 }
 
 func NewClient(token string, userID string, userEmail string, opts ...pagerduty.ClientOptions) (*Client, error) {
@@ -29,7 +30,9 @@ func NewClient(token string, userID string, userEmail string, opts ...pagerduty.
 
 	// Fetch user details to get team memberships
 	ctx := context.Background()
-	user, err := api.GetUserWithContext(ctx, userID, pagerduty.GetUserOptions{})
+	user, err := api.GetUserWithContext(ctx, userID, pagerduty.GetUserOptions{
+		Includes: []string{"teams"},
+	})
 	if err != nil {
 		return nil, fmt.Errorf("fetching user %s: %w", userID, err)
 	}
@@ -77,7 +80,11 @@ func (c *Client) ListIncidents(ctx context.Context, scope Scope) ([]Incident, er
 	case ScopeMine:
 		opts.UserIDs = []string{c.userID}
 	case ScopeTeam:
-		opts.TeamIDs = c.teamIDs
+		if len(c.serviceIDs) > 0 {
+			opts.ServiceIDs = c.serviceIDs
+		} else {
+			opts.TeamIDs = c.teamIDs
+		}
 	case ScopeAll:
 		// no filter
 	}
@@ -131,6 +138,29 @@ func (c *Client) Snooze(ctx context.Context, id string, duration time.Duration) 
 	return nil
 }
 
+func (c *Client) Reassign(ctx context.Context, ids []string, userID string) error {
+	var incidents []pagerduty.ManageIncidentsOptions
+	for _, id := range ids {
+		incidents = append(incidents, pagerduty.ManageIncidentsOptions{
+			ID:   id,
+			Type: "incident_reference",
+			Assignments: []pagerduty.Assignee{
+				{
+					Assignee: pagerduty.APIObject{
+						ID:   userID,
+						Type: "user_reference",
+					},
+				},
+			},
+		})
+	}
+	_, err := c.api.ManageIncidentsWithContext(ctx, c.email, incidents)
+	if err != nil {
+		return fmt.Errorf("reassigning incidents: %w", err)
+	}
+	return nil
+}
+
 func (c *Client) manageIncident(ctx context.Context, id string, status string) error {
 	incidents := []pagerduty.ManageIncidentsOptions{
 		{ID: id, Status: status, Type: "incident_reference"},
@@ -179,6 +209,30 @@ func (c *Client) FindScheduleIDs(ctx context.Context, names []string) (map[strin
 	return result, nil
 }
 
+func (c *Client) FindServiceIDs(ctx context.Context, names []string) ([]string, error) {
+	var ids []string
+	for _, name := range names {
+		resp, err := c.api.ListServicesWithContext(ctx, pagerduty.ListServiceOptions{
+			Query: name,
+			Limit: 1,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("searching services for %q: %w", name, err)
+		}
+		for _, s := range resp.Services {
+			if strings.Contains(s.Name, name) {
+				ids = append(ids, s.ID)
+				break
+			}
+		}
+	}
+	return ids, nil
+}
+
+func (c *Client) SetServiceIDs(ids []string) {
+	c.serviceIDs = ids
+}
+
 func (c *Client) ListOnCall(ctx context.Context, scheduleIDs []string) ([]OnCallEntry, error) {
 	now := time.Now().UTC().Format(time.RFC3339)
 	resp, err := c.api.ListOnCallsWithContext(ctx, pagerduty.ListOnCallOptions{
@@ -201,6 +255,7 @@ func (c *Client) ListOnCall(ctx context.Context, scheduleIDs []string) ([]OnCall
 		entry := OnCallEntry{
 			ScheduleName: oc.Schedule.Summary,
 			UserName:     oc.User.Summary,
+			UserID:       oc.User.ID,
 		}
 		if oc.End != "" {
 			if t, err := time.Parse(time.RFC3339, oc.End); err == nil {

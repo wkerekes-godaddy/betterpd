@@ -18,6 +18,7 @@ type Config struct {
 	RefreshInterval    Duration `toml:"refresh_interval"`
 	DefaultScope       string   `toml:"default_scope"`
 	ScheduleNames      []string `toml:"schedule_names"`
+	Services           []string `toml:"services"`
 	BlameSyncInterval  Duration `toml:"blame_sync_interval"`
 	BlameLookAheadDays int      `toml:"blame_look_ahead_days"`
 }
@@ -108,16 +109,16 @@ func RunSetup() error {
 
 	fmt.Println()
 	fmt.Println("Default incident scope:")
-	fmt.Println("  1) mine  - only incidents assigned to you")
-	fmt.Println("  2) team  - incidents for your teams")
-	fmt.Println("  3) all   - all incidents")
+	fmt.Println("  1) mine      - only incidents assigned to you")
+	fmt.Println("  2) watchlist - incidents for your configured services")
+	fmt.Println("  3) all       - all incidents")
 	fmt.Print("Choice [1]: ")
 	scopeInput, _ := reader.ReadString('\n')
 	scopeInput = strings.TrimSpace(scopeInput)
 
 	scope := "mine"
 	switch scopeInput {
-	case "2", "team":
+	case "2", "team", "watchlist":
 		scope = "team"
 	case "3", "all":
 		scope = "all"
