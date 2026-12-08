@@ -12,7 +12,7 @@ var commonKeyHints = []keyHint{
 	{"a", "ack"},
 	{"A", "ack all"},
 	{"x", "resolve"},
-	{"p", "push"},
+	{"P", "push"},
 	{"B", "break"},
 	{"s", "snooze"},
 	{"o", "open"},

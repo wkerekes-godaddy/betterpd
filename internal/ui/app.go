@@ -329,7 +329,7 @@ func (a *App) handleListKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if len(ids) > 0 {
 			return a, a.resolve(ids)
 		}
-	case "p":
+	case "P":
 		ids := a.list.selectedIDs()
 		if len(ids) > 0 {
 			userID, userName := a.backupOnCallUserID()
@@ -421,7 +421,7 @@ func (a *App) handleDetailKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if a.detail.incident != nil {
 			return a, a.resolve([]string{a.detail.incident.ID})
 		}
-	case "p":
+	case "P":
 		if a.detail.incident != nil {
 			userID, userName := a.backupOnCallUserID()
 			if userID == "" {

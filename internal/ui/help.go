@@ -16,7 +16,7 @@ func (h helpOverlay) View() string {
 		{"a", "Acknowledge"},
 		{"A", "Acknowledge all triggered"},
 		{"x", "Resolve"},
-		{"p", "Push to backup on-call"},
+		{"P", "Push to backup on-call"},
 		{"B", "Toggle break mode (push alerts to backup)"},
 		{"s", "Snooze"},
 		{"o", "Open in browser"},

@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.3.1
+### 12/08/2026
+- Push to backup is now bound to `P` (Shift-P) instead of `p`
+- Thanks to Brian for the push to backup idea!
+
 ## v0.3.0
 ### 12/08/2026
 - Add push to backup — press `p` to reassign selected incident(s) to the backup on-call person

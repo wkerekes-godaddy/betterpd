@@ -67,7 +67,7 @@ betterpd --help       # show help
 | `a` | Acknowledge selected/current incident(s) |
 | `A` | Acknowledge all triggered incidents |
 | `x` | Resolve selected/current incident(s) |
-| `p` | Push selected/current incident(s) to backup on-call |
+| `P` | Push selected/current incident(s) to backup on-call |
 | `B` | Toggle break mode (auto-push alerts to backup) |
 | `s` | Snooze (pick duration) |
 | `o` | Open incident in browser |
