@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.2
+### 12/08/2026
+- Fix snooze not working (upstream library omits required `From` header on PagerDuty snooze API call)
+
 ## v0.3.1
 ### 12/08/2026
 - Push to backup is now bound to `P` (Shift-P) instead of `p`

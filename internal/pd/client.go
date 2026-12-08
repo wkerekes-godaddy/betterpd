@@ -1,14 +1,19 @@
 package pd
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 	"time"
 
 	"github.com/PagerDuty/go-pagerduty"
 )
+
+const pdAPIEndpoint = "https://api.pagerduty.com"
 
 type Client struct {
 	api        *pagerduty.Client
@@ -121,7 +126,7 @@ func (c *Client) Resolve(ctx context.Context, ids []string) error {
 }
 
 func (c *Client) Snooze(ctx context.Context, id string, duration time.Duration) error {
-	_, err := c.api.SnoozeIncidentWithContext(ctx, id, uint(duration.Seconds()))
+	err := c.doSnooze(ctx, id, duration)
 	if err == nil {
 		return nil
 	}
@@ -132,8 +137,35 @@ func (c *Client) Snooze(ctx context.Context, id string, duration time.Duration) 
 		return fmt.Errorf("re-triggering incident for snooze: %w", err)
 	}
 
-	if _, err := c.api.SnoozeIncidentWithContext(ctx, id, uint(duration.Seconds())); err != nil {
+	if err := c.doSnooze(ctx, id, duration); err != nil {
 		return fmt.Errorf("snoozing incident: %w", err)
+	}
+	return nil
+}
+
+// doSnooze calls the PagerDuty snooze API directly because the go-pagerduty
+// library's SnoozeIncidentWithContext omits the required From header.
+func (c *Client) doSnooze(ctx context.Context, id string, duration time.Duration) error {
+	body, err := json.Marshal(map[string]uint{"duration": uint(duration.Seconds())})
+	if err != nil {
+		return fmt.Errorf("marshaling snooze payload: %w", err)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
+		pdAPIEndpoint+"/incidents/"+id+"/snooze", bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("building snooze request: %w", err)
+	}
+	req.Header.Set("From", c.email)
+
+	resp, err := c.api.Do(req, true)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return fmt.Errorf("snooze API returned HTTP %d", resp.StatusCode)
 	}
 	return nil
 }
