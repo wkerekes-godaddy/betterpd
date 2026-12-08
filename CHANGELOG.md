@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.0
+### 12/08/2026
+- Add push to backup — press `p` to reassign selected incident(s) to the backup on-call person
+- Add break mode — press `B` (Shift-B) to auto-push new alerts to backup while you're away
+- Add watchlist view — configure `services` in config.toml to watch specific PagerDuty services (scope 2)
+- Rename scope 2 from "My Teams" to "Watchlist" (falls back to team filter if no services configured)
+- Fix team/watchlist view returning empty results (missing `include[]=teams` in PagerDuty API call)
+
 ## v0.2.2
 ### 12/01/2026
 - Incident counter now persists across restarts (shows today's count from DB)
