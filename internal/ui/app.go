@@ -175,6 +175,11 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, nil
 
 	case incidentsFetchedMsg:
+		if msg.scope != a.scope {
+			// Result for a scope the user has since left; the fetch for the
+			// current scope is still in flight and will update the list.
+			return a, nil
+		}
 		a.loading = false
 		if msg.err != nil {
 			a.err = msg.err

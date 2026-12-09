@@ -36,17 +36,31 @@ func TestAutoAction_SkipsWhenListFromOtherScope(t *testing.T) {
 	}
 }
 
-func TestFetched_RecordsListScope(t *testing.T) {
+func TestFetched_IgnoresResultForOtherScope(t *testing.T) {
 	a := &App{list: newIncidentList(), autoAck: true, scope: pd.ScopeMine, snoozed: map[string]time.Time{}}
 	_, cmd := a.Update(incidentsFetchedMsg{
 		scope:     pd.ScopeAll,
 		incidents: []pd.Incident{{ID: "I1", Status: "triggered"}},
 	})
-	if a.listScope != pd.ScopeAll {
-		t.Errorf("listScope = %v, want %v", a.listScope, pd.ScopeAll)
+	if ids := a.list.triggeredIDs(); len(ids) != 0 {
+		t.Errorf("stale All-scope result replaced the Mine list: %v", ids)
+	}
+	if a.listScope != pd.ScopeMine {
+		t.Errorf("listScope = %v, want %v", a.listScope, pd.ScopeMine)
 	}
 	if cmd != nil {
-		t.Error("stale All-scope result must not trigger an auto-ack")
+		t.Error("stale All-scope result must not trigger any action")
+	}
+}
+
+func TestFetched_RecordsListScope(t *testing.T) {
+	a := &App{list: newIncidentList(), scope: pd.ScopeTeam, snoozed: map[string]time.Time{}}
+	a.Update(incidentsFetchedMsg{
+		scope:     pd.ScopeTeam,
+		incidents: []pd.Incident{{ID: "I1", Status: "triggered"}},
+	})
+	if a.listScope != pd.ScopeTeam {
+		t.Errorf("listScope = %v, want %v", a.listScope, pd.ScopeTeam)
 	}
 }
 
