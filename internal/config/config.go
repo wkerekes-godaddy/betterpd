@@ -110,7 +110,7 @@ func RunSetup() error {
 	fmt.Println()
 	fmt.Println("Default incident scope:")
 	fmt.Println("  1) mine      - only incidents assigned to you")
-	fmt.Println("  2) watchlist - incidents for your configured services")
+	fmt.Println("  2) team - services you configure, or your _ops/_support escalation policies")
 	fmt.Println("  3) all       - all incidents")
 	fmt.Print("Choice [1]: ")
 	scopeInput, _ := reader.ReadString('\n')

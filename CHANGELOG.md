@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- Scope 2 renamed "My Teams Alerts"; without configured services it shows your _ops/_support escalation policies instead of team memberships
+- Cruise control now only auto-acks in the Mine view
+
 ## v0.3.2
 ### 12/08/2026
 - Fix snooze not working (upstream library omits required `From` header on PagerDuty snooze API call)

@@ -15,7 +15,7 @@ func (s Scope) String() string {
 	case ScopeMine:
 		return "Mine"
 	case ScopeTeam:
-		return "Watchlist"
+		return "My Teams Alerts"
 	case ScopeAll:
 		return "All"
 	default:

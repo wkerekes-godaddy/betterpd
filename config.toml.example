@@ -14,10 +14,10 @@ user_id = ""
 # How often to poll for updates (number = seconds, or use Go duration: 30s, 1m, etc.)
 refresh_interval = "30s"
 
-# Default scope: "mine", "team" (watchlist), or "all"
+# Default scope: "mine", "team", or "all"
 default_scope = "mine"
 
-# Services to watch (scope 2 / "Watchlist").
-# List PagerDuty service names; incidents from these services appear in the watchlist view.
-# If omitted, the watchlist falls back to filtering by your PagerDuty team memberships.
+# Services to watch (scope 2 / "My Teams Alerts").
+# List PagerDuty service names; incidents from these services appear in the team alerts view.
+# If omitted, scope 2 shows incidents on the _ops and _support escalation policies you're on.
 # services = ["My Service", "Another Service"]

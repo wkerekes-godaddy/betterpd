@@ -74,7 +74,7 @@ betterpd --help       # show help
 | `enter` | View incident details |
 | `esc` | Back / close overlay |
 | `r` | Force refresh |
-| `1`/`2`/`3` | Switch scope: mine / watchlist / all |
+| `1`/`2`/`3` | Switch scope: mine / team alerts / all |
 | `?` | Show keybindings help |
 | `q`, `ctrl+c` | Quit |
 
@@ -95,12 +95,12 @@ user_id = ""
 # How often to poll for updates
 refresh_interval = "30s"
 
-# Default scope: "mine", "team" (watchlist), or "all"
+# Default scope: "mine", "team", or "all"
 default_scope = "mine"
 
-# Services to watch (scope 2 / "Watchlist").
-# Incidents from these services appear in the watchlist view.
-# If omitted, falls back to filtering by your PagerDuty team memberships.
+# Services to watch (scope 2 / "My Teams Alerts").
+# Incidents from these services appear in the team alerts view.
+# If omitted, scope 2 shows incidents on the _ops and _support escalation policies you're on.
 # services = ["My Service", "Another Service"]
 ```
 

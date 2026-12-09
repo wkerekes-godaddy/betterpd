@@ -46,7 +46,7 @@ Keybindings:
   enter                 View incident details
   esc                   Back / close overlay
   r                     Force refresh
-  1/2/3                 Switch scope: mine / watchlist / all
+  1/2/3                 Switch scope: mine / team alerts / all
   ?                     Show keybindings help
   q, ctrl+c            Quit
 
@@ -59,7 +59,7 @@ Configuration:
   Config file format:
     token = "your-pagerduty-api-token"
     refresh_interval = "30s"
-    default_scope = "mine"    # mine, team (watchlist), or all
+    default_scope = "mine"    # mine, team, or all
 `
 
 func main() {
