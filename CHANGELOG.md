@@ -1,6 +1,7 @@
 # Changelog
 
-## Unreleased
+## v0.4.0
+### 12/09/2026
 - Scope 2 renamed "My Teams Alerts"; it now shows incidents on the _ops/_support escalation policies you're on
 - Remove the `services` watchlist config option (unknown `services` keys in config.toml are ignored)
 - Cruise control now only auto-acks in the Mine view
