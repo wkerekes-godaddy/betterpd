@@ -38,7 +38,7 @@ var keys = keyMap{
 	Back:    key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "back")),
 	Refresh: key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "refresh")),
 	Scope1:  key.NewBinding(key.WithKeys("1"), key.WithHelp("1", "my incidents")),
-	Scope2:  key.NewBinding(key.WithKeys("2"), key.WithHelp("2", "watchlist")),
+	Scope2:  key.NewBinding(key.WithKeys("2"), key.WithHelp("2", "team alerts")),
 	Scope3:  key.NewBinding(key.WithKeys("3"), key.WithHelp("3", "all incidents")),
 	Help:    key.NewBinding(key.WithKeys("?"), key.WithHelp("?", "help")),
 	Quit:    key.NewBinding(key.WithKeys("q", "ctrl+c"), key.WithHelp("q", "quit")),

@@ -46,7 +46,7 @@ Keybindings:
   enter                 View incident details
   esc                   Back / close overlay
   r                     Force refresh
-  1/2/3                 Switch scope: mine / watchlist / all
+  1/2/3                 Switch scope: mine / team alerts / all
   ?                     Show keybindings help
   q, ctrl+c            Quit
 
@@ -59,7 +59,7 @@ Configuration:
   Config file format:
     token = "your-pagerduty-api-token"
     refresh_interval = "30s"
-    default_scope = "mine"    # mine, team (watchlist), or all
+    default_scope = "mine"    # mine, team, or all
 `
 
 func main() {
@@ -124,15 +124,13 @@ func main() {
 		}
 	}
 
-	if len(cfg.Services) > 0 {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		serviceIDs, err := client.FindServiceIDs(ctx, cfg.Services)
-		cancel()
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "Warning: could not look up services: %v\n", err)
-		} else {
-			client.SetServiceIDs(serviceIDs)
-		}
+	epCtx, epCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	epIDs, err := client.FindTeamEPIDs(epCtx)
+	epCancel()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Warning: could not look up escalation policies: %v\n", err)
+	} else {
+		client.SetEPIDs(epIDs)
 	}
 
 	incidentDB, err := stats.OpenDB()
