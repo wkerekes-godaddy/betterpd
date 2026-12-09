@@ -32,6 +32,7 @@ const (
 )
 
 type incidentsFetchedMsg struct {
+	scope     pd.Scope
 	incidents []pd.Incident
 	err       error
 }
@@ -104,6 +105,9 @@ type App struct {
 	cheatBuf      string
 	cheatLastKey  time.Time
 	autoAck       bool
+	// listScope is the scope the displayed incidents were fetched for; it
+	// can lag a.scope while a fetch for a newly selected scope is in flight.
+	listScope     pd.Scope
 	partyMode     bool
 	partyColorIdx int
 	zenMode       bool
@@ -179,6 +183,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.err = nil
 			a.applySnoozeState(msg.incidents)
 			a.list.setIncidents(msg.incidents)
+			a.listScope = msg.scope
 			if a.incidentDB != nil {
 				a.incidentDB.RecordIncidents(msg.incidents)
 				a.incidentCounter = a.incidentDB.CountToday()
@@ -497,8 +502,8 @@ func (a *App) View() string {
 			title = styleTitle.Render(appName)
 		}
 		header := title + " " + styleHelp.Render(a.version)
-		if a.autoAck {
-			header += " " + styleCheatActive.Render("[CRUISE CTRL]")
+		if badge := a.cruiseBadge(); badge != "" {
+			header += " " + styleCheatActive.Render(badge)
 		}
 		if a.coffeeBreak {
 			header += " " + styleCoffee.Render("[☕ BREAK]")
@@ -558,7 +563,7 @@ func (a *App) fetchIncidents() tea.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), apiTimeout)
 		defer cancel()
 		incidents, err := client.ListIncidents(ctx, scope)
-		return incidentsFetchedMsg{incidents: incidents, err: err}
+		return incidentsFetchedMsg{scope: scope, incidents: incidents, err: err}
 	}
 }
 
@@ -832,6 +837,10 @@ func (a *App) checkCheatCode(msg tea.KeyMsg) tea.Cmd {
 		a.autoAck = !a.autoAck
 		a.cheatBuf = ""
 		if a.autoAck {
+			if a.scope != pd.ScopeMine {
+				a.status.setMessage(styleCheatActive.Render("CRUISE CONTROL ENGAGED (paused outside Mine view)"))
+				return swallowKey
+			}
 			a.status.setMessage(styleCheatActive.Render("CRUISE CONTROL ENGAGED"))
 			return a.autoAction()
 		}
@@ -922,8 +931,26 @@ func (a *App) isPartialCheatCode() bool {
 	return false
 }
 
+// cruiseActive reports whether cruise control may auto-ack right now: only in
+// the Mine view, and only when the displayed list was fetched for Mine, so
+// other people's incidents are never acknowledged.
+func (a *App) cruiseActive() bool {
+	return a.autoAck && a.scope == pd.ScopeMine && a.listScope == pd.ScopeMine
+}
+
+func (a *App) cruiseBadge() string {
+	switch {
+	case !a.autoAck:
+		return ""
+	case a.scope != pd.ScopeMine:
+		return "[CRUISE CTRL: PAUSED]"
+	default:
+		return "[CRUISE CTRL]"
+	}
+}
+
 func (a *App) autoAction() tea.Cmd {
-	if a.autoAck {
+	if a.cruiseActive() {
 		ids := a.list.triggeredIDs()
 		if len(ids) > 0 {
 			return a.acknowledge(ids)
