@@ -124,24 +124,13 @@ func main() {
 		}
 	}
 
-	if len(cfg.Services) > 0 {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		serviceIDs, err := client.FindServiceIDs(ctx, cfg.Services)
-		cancel()
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "Warning: could not look up services: %v\n", err)
-		} else {
-			client.SetServiceIDs(serviceIDs)
-		}
+	epCtx, epCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	epIDs, err := client.FindTeamEPIDs(epCtx)
+	epCancel()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Warning: could not look up escalation policies: %v\n", err)
 	} else {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		epIDs, err := client.FindTeamEPIDs(ctx)
-		cancel()
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "Warning: could not look up escalation policies: %v\n", err)
-		} else {
-			client.SetEPIDs(epIDs)
-		}
+		client.SetEPIDs(epIDs)
 	}
 
 	incidentDB, err := stats.OpenDB()

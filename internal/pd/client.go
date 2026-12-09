@@ -16,12 +16,11 @@ import (
 const pdAPIEndpoint = "https://api.pagerduty.com"
 
 type Client struct {
-	api        *pagerduty.Client
-	userID     string
-	email      string
-	serviceIDs []string
-	epIDs      []string
-	orgName    string
+	api     *pagerduty.Client
+	userID  string
+	email   string
+	epIDs   []string
+	orgName string
 }
 
 func NewClient(token string, userID string, userEmail string, opts ...pagerduty.ClientOptions) (*Client, error) {
@@ -83,17 +82,14 @@ func (c *Client) ListIncidents(ctx context.Context, scope Scope) ([]Incident, er
 	case ScopeMine:
 		opts.UserIDs = []string{c.userID}
 	case ScopeTeam:
-		if len(c.serviceIDs) > 0 {
-			opts.ServiceIDs = c.serviceIDs
-		} else if len(c.epIDs) > 0 {
-			keep = make(map[string]bool, len(c.epIDs))
-			for _, id := range c.epIDs {
-				keep[id] = true
-			}
-		} else {
+		if len(c.epIDs) == 0 {
 			// Nothing to filter by: return empty rather than an
 			// unfiltered (all incidents) query.
 			return nil, nil
+		}
+		keep = make(map[string]bool, len(c.epIDs))
+		for _, id := range c.epIDs {
+			keep[id] = true
 		}
 	case ScopeAll:
 		// no filter
@@ -249,32 +245,8 @@ func (c *Client) FindScheduleIDs(ctx context.Context, names []string) (map[strin
 	return result, nil
 }
 
-func (c *Client) FindServiceIDs(ctx context.Context, names []string) ([]string, error) {
-	var ids []string
-	for _, name := range names {
-		resp, err := c.api.ListServicesWithContext(ctx, pagerduty.ListServiceOptions{
-			Query: name,
-			Limit: 1,
-		})
-		if err != nil {
-			return nil, fmt.Errorf("searching services for %q: %w", name, err)
-		}
-		for _, s := range resp.Services {
-			if strings.Contains(s.Name, name) {
-				ids = append(ids, s.ID)
-				break
-			}
-		}
-	}
-	return ids, nil
-}
-
-func (c *Client) SetServiceIDs(ids []string) {
-	c.serviceIDs = ids
-}
-
 // teamEPNames are the escalation policies (matched by exact name) that make
-// up the team view when no services are configured.
+// up the team view.
 var teamEPNames = []string{"_ops", "_support"}
 
 // FindTeamEPIDs returns the IDs of the escalation policies the user is on

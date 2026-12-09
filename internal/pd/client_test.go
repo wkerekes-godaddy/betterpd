@@ -119,26 +119,6 @@ func TestListIncidents_TeamScopeFiltersByEP(t *testing.T) {
 	}
 }
 
-func TestListIncidents_TeamScopeServicesTakePrecedence(t *testing.T) {
-	f := &fakePD{incidentPages: []string{
-		`{"incidents":[{"id":"I2","escalation_policy":{"id":"PQF2BGG"}}],"more":false}`,
-	}}
-	c := newFakeClient(t, f)
-	c.SetServiceIDs([]string{"S1"})
-	c.SetEPIDs([]string{"PPB0B12"})
-
-	got, err := c.ListIncidents(context.Background(), ScopeTeam)
-	if err != nil {
-		t.Fatalf("ListIncidents: %v", err)
-	}
-	if svc := f.lastIncidents.URL.Query()["service_ids[]"]; !reflect.DeepEqual(svc, []string{"S1"}) {
-		t.Errorf("service_ids[] = %v, want [S1]", svc)
-	}
-	if want := []string{"I2"}; !reflect.DeepEqual(incidentIDs(got), want) {
-		t.Errorf("ids = %v, want %v", incidentIDs(got), want)
-	}
-}
-
 func TestListIncidents_TeamScopeNoEPs_ReturnsEmptyWithoutFetching(t *testing.T) {
 	f := &fakePD{}
 	c := newFakeClient(t, f)

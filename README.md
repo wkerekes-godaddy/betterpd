@@ -98,10 +98,6 @@ refresh_interval = "30s"
 # Default scope: "mine", "team", or "all"
 default_scope = "mine"
 
-# Services to watch (scope 2 / "My Teams Alerts").
-# Incidents from these services appear in the team alerts view.
-# If omitted, scope 2 shows incidents on the _ops and _support escalation policies you're on.
-# services = ["My Service", "Another Service"]
 ```
 
 * Snoozing an alert is questionable at best.  Sometimes it works, sometimes it doesn't.  This might be a limit of the API.
