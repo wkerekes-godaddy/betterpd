@@ -133,6 +133,15 @@ func main() {
 		} else {
 			client.SetServiceIDs(serviceIDs)
 		}
+	} else {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		epIDs, err := client.FindTeamEPIDs(ctx)
+		cancel()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Warning: could not look up escalation policies: %v\n", err)
+		} else {
+			client.SetEPIDs(epIDs)
+		}
 	}
 
 	incidentDB, err := stats.OpenDB()

@@ -19,8 +19,8 @@ type Client struct {
 	api        *pagerduty.Client
 	userID     string
 	email      string
-	teamIDs    []string
 	serviceIDs []string
+	epIDs      []string
 	orgName    string
 }
 
@@ -33,11 +33,8 @@ func NewClient(token string, userID string, userEmail string, opts ...pagerduty.
 	}
 	c.userID = userID
 
-	// Fetch user details to get team memberships
 	ctx := context.Background()
-	user, err := api.GetUserWithContext(ctx, userID, pagerduty.GetUserOptions{
-		Includes: []string{"teams"},
-	})
+	user, err := api.GetUserWithContext(ctx, userID, pagerduty.GetUserOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("fetching user %s: %w", userID, err)
 	}
@@ -48,9 +45,6 @@ func NewClient(token string, userID string, userEmail string, opts ...pagerduty.
 	// doesn't exactly match a real user's registered email.
 	if user.Email != "" {
 		c.email = user.Email
-	}
-	for _, team := range user.Teams {
-		c.teamIDs = append(c.teamIDs, team.ID)
 	}
 	c.orgName = subdomainFromURL(user.HTMLURL)
 
@@ -81,14 +75,25 @@ func (c *Client) ListIncidents(ctx context.Context, scope Scope) ([]Incident, er
 		SortBy:   "created_at:desc",
 	}
 
+	// keep, when non-nil, restricts results to incidents on these
+	// escalation policies (filtered client-side).
+	var keep map[string]bool
+
 	switch scope {
 	case ScopeMine:
 		opts.UserIDs = []string{c.userID}
 	case ScopeTeam:
 		if len(c.serviceIDs) > 0 {
 			opts.ServiceIDs = c.serviceIDs
+		} else if len(c.epIDs) > 0 {
+			keep = make(map[string]bool, len(c.epIDs))
+			for _, id := range c.epIDs {
+				keep[id] = true
+			}
 		} else {
-			opts.TeamIDs = c.teamIDs
+			// Nothing to filter by: return empty rather than an
+			// unfiltered (all incidents) query.
+			return nil, nil
 		}
 	case ScopeAll:
 		// no filter
@@ -105,6 +110,9 @@ func (c *Client) ListIncidents(ctx context.Context, scope Scope) ([]Incident, er
 		}
 
 		for _, inc := range resp.Incidents {
+			if keep != nil && !keep[inc.EscalationPolicy.ID] {
+				continue
+			}
 			all = append(all, convertIncident(inc))
 		}
 
@@ -263,6 +271,43 @@ func (c *Client) FindServiceIDs(ctx context.Context, names []string) ([]string, 
 
 func (c *Client) SetServiceIDs(ids []string) {
 	c.serviceIDs = ids
+}
+
+// teamEPNames are the escalation policies (matched by exact name) that make
+// up the team view when no services are configured.
+var teamEPNames = []string{"_ops", "_support"}
+
+// FindTeamEPIDs returns the IDs of the escalation policies the user is on
+// whose name exactly matches one of teamEPNames.
+func (c *Client) FindTeamEPIDs(ctx context.Context) ([]string, error) {
+	opts := pagerduty.ListEscalationPoliciesOptions{
+		UserIDs: []string{c.userID},
+		Limit:   100,
+	}
+	var ids []string
+	for {
+		resp, err := c.api.ListEscalationPoliciesWithContext(ctx, opts)
+		if err != nil {
+			return nil, fmt.Errorf("fetching escalation policies: %w", err)
+		}
+		for _, ep := range resp.EscalationPolicies {
+			for _, name := range teamEPNames {
+				if ep.Name == name {
+					ids = append(ids, ep.ID)
+					break
+				}
+			}
+		}
+		if !resp.More {
+			break
+		}
+		opts.Offset += opts.Limit
+	}
+	return ids, nil
+}
+
+func (c *Client) SetEPIDs(ids []string) {
+	c.epIDs = ids
 }
 
 func (c *Client) ListOnCall(ctx context.Context, scheduleIDs []string) ([]OnCallEntry, error) {
