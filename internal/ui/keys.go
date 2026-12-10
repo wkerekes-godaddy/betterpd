@@ -11,6 +11,7 @@ type keyMap struct {
 	Push    key.Binding
 	PushAll key.Binding
 	Break   key.Binding
+	Cruise  key.Binding
 	Snooze  key.Binding
 	Open    key.Binding
 	Detail  key.Binding
@@ -32,6 +33,7 @@ var keys = keyMap{
 	Push:    key.NewBinding(key.WithKeys("P"), key.WithHelp("P", "push to backup")),
 	PushAll: key.NewBinding(key.WithKeys(), key.WithHelp("", "push all to backup")),
 	Break:   key.NewBinding(key.WithKeys("B"), key.WithHelp("B", "break mode")),
+	Cruise:  key.NewBinding(key.WithKeys("C"), key.WithHelp("C", "cruise ctrl")),
 	Snooze:  key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "snooze")),
 	Open:    key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "open in browser")),
 	Detail:  key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "view details")),

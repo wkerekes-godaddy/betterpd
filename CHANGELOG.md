@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.1
+### 12/09/2026
+- Add `C` (Shift-C) keybind to toggle cruise control
+- Key hint bar is now two rows, centered, so all common keys fit
+
 ## v0.4.0
 ### 12/09/2026
 - Scope 2 renamed "My Teams Alerts"; it now shows incidents on the _ops/_support escalation policies you're on

@@ -169,9 +169,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.width = msg.Width
 		a.height = msg.Height
 		a.status.width = msg.Width
-		a.list.setSize(msg.Width, msg.Height-4)
+		a.list.setSize(msg.Width, msg.Height-5)
 		a.detail.width = msg.Width
-		a.detail.height = msg.Height - 4
+		a.detail.height = msg.Height - 5
 		return a, nil
 
 	case incidentsFetchedMsg:
@@ -359,6 +359,18 @@ func (a *App) handleListKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	// 		}
 	// 		return a, a.reassign(ids, userID, userName)
 	// 	}
+	case "C":
+		a.autoAck = !a.autoAck
+		if a.autoAck {
+			if a.scope != pd.ScopeMine {
+				a.status.setMessage(styleCheatActive.Render("CRUISE CONTROL ENGAGED (paused outside Mine view)"))
+				return a, nil
+			}
+			a.status.setMessage(styleCheatActive.Render("CRUISE CONTROL ENGAGED"))
+			return a, a.autoAction()
+		}
+		a.status.setMessage(styleSuccess.Render("Cruise control disengaged"))
+		return a, nil
 	case "B":
 		a.coffeeBreak = !a.coffeeBreak
 		if a.coffeeBreak {
@@ -531,8 +543,8 @@ func (a *App) View() string {
 		}
 	}
 
-	// Reserve space for the key hint bar and status bar
-	available := a.height - 3
+	// Reserve space for the key hint bar (2 rows) and status bar
+	available := a.height - 4
 	contentStyle := lipgloss.NewStyle().Height(available).MaxHeight(available)
 
 	a.status.incidentsSeen = a.incidentCounter
@@ -547,7 +559,7 @@ func (a *App) View() string {
 }
 
 func (a *App) centerOverlay(s string) string {
-	return lipgloss.Place(a.width, a.height-3, lipgloss.Center, lipgloss.Center, s)
+	return lipgloss.Place(a.width, a.height-4, lipgloss.Center, lipgloss.Center, s)
 }
 
 func (a *App) overlayOn(bg, overlay string) string {

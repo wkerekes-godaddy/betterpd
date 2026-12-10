@@ -18,6 +18,7 @@ func (h helpOverlay) View() string {
 		{"x", "Resolve"},
 		{"P", "Push to backup on-call"},
 		{"B", "Toggle break mode (push alerts to backup)"},
+		{"C", "Toggle cruise control (auto-ack Mine view)"},
 		{"s", "Snooze"},
 		{"o", "Open in browser"},
 		{"enter", "View details"},
