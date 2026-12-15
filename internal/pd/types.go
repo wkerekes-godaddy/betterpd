@@ -34,6 +34,9 @@ type Incident struct {
 	CreatedAt    time.Time
 	HTMLURL      string
 	SnoozedUntil time.Time // zero if not currently snoozed
+	UnackAt       time.Time // when ack times out and incident re-alerts (zero if none)
+	EscalateAt    time.Time // when incident escalates to next level (zero if none)
+	AutoResolveAt time.Time // when incident auto-resolves (zero if none)
 }
 
 func (i Incident) IsSnoozed() bool {

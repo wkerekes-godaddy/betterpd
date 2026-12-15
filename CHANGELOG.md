@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.4.2
+### 12/15/2026
+- Show re-alert countdown on acknowledged incidents in list and detail views
+- Show escalation and auto-resolve timers in detail view
+- Add `timeUntil` relative time display (e.g. "re-alerts in 12m")
+
 ## v0.4.1
 ### 12/09/2026
 - Add `C` (Shift-C) keybind to toggle cruise control

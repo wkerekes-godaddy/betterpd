@@ -72,6 +72,7 @@ func (c *Client) ListIncidents(ctx context.Context, scope Scope) ([]Incident, er
 	opts := pagerduty.ListIncidentsOptions{
 		Statuses: []string{"triggered", "acknowledged"},
 		SortBy:   "created_at:desc",
+		Includes: []string{"pending_actions"},
 	}
 
 	// keep, when non-nil, restricts results to incidents on these
@@ -426,6 +427,21 @@ func convertIncident(inc pagerduty.Incident) Incident {
 	// "unacknowledge" pending action on every plain acknowledge (an ack
 	// timeout policy) — so that signal can't distinguish a real snooze from
 	// an ordinary ack. Snooze state is tracked client-side instead; see App.
+	//
+	// We still extract the timestamps so the UI can show re-alert / escalation
+	// countdowns. The display layer uses IsSnoozed() to decide what to label it.
+	for _, pa := range inc.PendingActions {
+		if t, err := time.Parse(time.RFC3339, pa.At); err == nil {
+			switch pa.Type {
+			case "unacknowledge_on", "unacknowledge":
+				i.UnackAt = t
+			case "escalate_on", "escalate":
+				i.EscalateAt = t
+			case "resolve_on", "resolve":
+				i.AutoResolveAt = t
+			}
+		}
+	}
 
 	return i
 }

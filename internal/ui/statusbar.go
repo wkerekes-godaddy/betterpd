@@ -112,3 +112,18 @@ func timeAgo(t time.Time) string {
 		return fmt.Sprintf("%dh ago", int(d.Hours()))
 	}
 }
+
+func timeUntil(t time.Time) string {
+	d := time.Until(t)
+	if d <= 0 {
+		return "now"
+	}
+	h := int(d.Hours())
+	m := int(d.Minutes()) % 60
+	switch {
+	case h > 0:
+		return fmt.Sprintf("in %dh %dm", h, m)
+	default:
+		return fmt.Sprintf("in %dm", m)
+	}
+}

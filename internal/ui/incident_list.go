@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"betterpd/internal/pd"
 	tea "github.com/charmbracelet/bubbletea"
@@ -272,6 +273,9 @@ func (il incidentList) renderItem(i int) string {
 	}
 
 	fields := []string{label, urgency}
+	if !snoozed && inc.Status == "acknowledged" && !inc.UnackAt.IsZero() && inc.UnackAt.After(time.Now()) {
+		fields = append(fields, "re-alerts "+timeUntil(inc.UnackAt))
+	}
 	if inc.ServiceName != "" {
 		fields = append(fields, inc.ServiceName)
 	}

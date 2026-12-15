@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"betterpd/internal/pd"
 	"github.com/charmbracelet/lipgloss"
@@ -30,6 +31,14 @@ func (d incidentDetail) View() string {
 	b.WriteString(labelStyle.Render("Status:") + " " + statusString(inc.Status) + "\n")
 	if inc.IsSnoozed() {
 		b.WriteString(labelStyle.Render("Snoozed:") + " " + styleSnoozed.Render("until "+inc.SnoozedUntil.Format("2006-01-02 15:04:05 MST")) + "\n")
+	} else if inc.Status == "acknowledged" && !inc.UnackAt.IsZero() && inc.UnackAt.After(time.Now()) {
+		b.WriteString(labelStyle.Render("Re-alerts:") + " " + timeUntil(inc.UnackAt) + " (" + inc.UnackAt.Format("2006-01-02 15:04:05 MST") + ")\n")
+	}
+	if !inc.EscalateAt.IsZero() && inc.EscalateAt.After(time.Now()) {
+		b.WriteString(labelStyle.Render("Escalates:") + " " + timeUntil(inc.EscalateAt) + " (" + inc.EscalateAt.Format("2006-01-02 15:04:05 MST") + ")\n")
+	}
+	if !inc.AutoResolveAt.IsZero() && inc.AutoResolveAt.After(time.Now()) {
+		b.WriteString(labelStyle.Render("Resolves:") + " " + timeUntil(inc.AutoResolveAt) + " (" + inc.AutoResolveAt.Format("2006-01-02 15:04:05 MST") + ")\n")
 	}
 	b.WriteString(labelStyle.Render("Urgency:") + " " + inc.Urgency + "\n")
 	b.WriteString(labelStyle.Render("Service:") + " " + inc.ServiceName + "\n")
