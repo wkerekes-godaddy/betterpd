@@ -118,6 +118,23 @@ func SelfUpdate(assetURL string) error {
 		return err
 	}
 
+	if runtime.GOOS == "windows" {
+		// Windows can't overwrite a running exe, but it can rename one.
+		oldPath := exe + ".old"
+		os.Remove(oldPath)
+		if err := os.Rename(exe, oldPath); err != nil {
+			os.Remove(tmpPath)
+			return fmt.Errorf("cannot move running binary aside: %w", err)
+		}
+		if err := os.Rename(tmpPath, exe); err != nil {
+			os.Rename(oldPath, exe)
+			os.Remove(tmpPath)
+			return fmt.Errorf("cannot replace binary: %w", err)
+		}
+		os.Remove(oldPath)
+		return nil
+	}
+
 	if err := os.Rename(tmpPath, exe); err != nil {
 		os.Remove(tmpPath)
 		return fmt.Errorf("cannot replace binary: %w", err)

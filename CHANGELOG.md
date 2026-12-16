@@ -5,6 +5,7 @@
 - Add `betterpd next` subcommand to show your next on-call shift
 - Shows if you're currently on call and when your next shift starts
 - Supports `--days N` flag to control look-ahead window (default 14 days)
+- Fix self-update failing on Windows with "Access is denied" (Windows build only; you'll need to download this build manually once)
 
 ## v0.4.2
 ### 12/15/2026
