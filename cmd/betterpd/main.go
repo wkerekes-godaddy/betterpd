@@ -4,7 +4,10 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"math"
 	"os"
+	"sort"
+	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -30,6 +33,8 @@ Usage:
   betterpd stats --days N  Show stats from the last N days (default 30)
   betterpd stats --since YYYY-MM-DD  Show stats since a specific date
   betterpd stats --today    Show stats for today only
+  betterpd next         Show your next on-call shift
+  betterpd next --days N   Look-ahead window in days (default 14)
   betterpd --config     Interactive setup (creates config file)
   betterpd --update     Update to the latest release
   betterpd --help       Show this help
@@ -82,6 +87,9 @@ func main() {
 			return
 		case "stats", "--stats":
 			runStats()
+			return
+		case "next", "--next":
+			runNext()
 			return
 		default:
 			fmt.Fprintf(os.Stderr, "Unknown flag: %s\nRun 'betterpd --help' for usage.\n", os.Args[1])
@@ -287,6 +295,133 @@ func runStats() {
 	}
 	fmt.Printf("%s\n\n", header)
 	stats.Display(os.Stdout, s)
+}
+
+func runNext() {
+	fs := flag.NewFlagSet("next", flag.ExitOnError)
+	days := fs.Int("days", 14, "Look-ahead window in days")
+	fs.Parse(os.Args[2:])
+
+	cfg, err := config.Load()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
+
+	client, err := pd.NewClient(cfg.Token, cfg.UserID, cfg.UserEmail)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
+
+	if len(cfg.ScheduleNames) == 0 {
+		fmt.Fprintln(os.Stderr, "No schedule_names configured. Run 'betterpd --config' or add schedule_names to config.toml.")
+		os.Exit(1)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	schedMap, err := client.FindScheduleIDs(ctx, cfg.ScheduleNames)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error looking up schedules: %v\n", err)
+		os.Exit(1)
+	}
+	if len(schedMap) == 0 {
+		fmt.Fprintln(os.Stderr, "No matching schedules found for configured schedule_names.")
+		os.Exit(1)
+	}
+
+	idToName := make(map[string]string)
+	for name, id := range schedMap {
+		idToName[id] = name
+	}
+
+	now := time.Now()
+	until := now.Add(time.Duration(*days) * 24 * time.Hour)
+
+	type shift struct {
+		schedule string
+		start    time.Time
+		end      time.Time
+	}
+
+	var currentShifts []shift
+	var nextShifts []shift
+
+	for name, id := range schedMap {
+		entries, err := client.GetRenderedSchedule(ctx, id, now, until)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Warning: could not fetch schedule %s: %v\n", name, err)
+			continue
+		}
+		shortName := shortScheduleName(name)
+		for _, e := range entries {
+			if e.UserID != cfg.UserID {
+				continue
+			}
+			if e.Start.Before(now) && e.End.After(now) {
+				currentShifts = append(currentShifts, shift{shortName, e.Start, e.End})
+			} else if e.Start.After(now) {
+				nextShifts = append(nextShifts, shift{shortName, e.Start, e.End})
+			}
+		}
+	}
+
+	sort.Slice(currentShifts, func(i, j int) bool { return currentShifts[i].end.Before(currentShifts[j].end) })
+	sort.Slice(nextShifts, func(i, j int) bool { return nextShifts[i].start.Before(nextShifts[j].start) })
+
+	if len(currentShifts) == 0 && len(nextShifts) == 0 {
+		fmt.Printf("No upcoming on-call shifts in the next %d days.\n", *days)
+		return
+	}
+
+	for _, s := range currentShifts {
+		remaining := formatDuration(time.Until(s.end))
+		fmt.Printf("On call NOW — %s (ends in %s, %s)\n", s.schedule, remaining, s.end.Local().Format("Mon Jan 2 3:04 PM"))
+	}
+
+	if len(nextShifts) > 0 {
+		s := nextShifts[0]
+		until := formatDuration(time.Until(s.start))
+		fmt.Printf("Next shift:  %s — %s – %s (in %s)\n",
+			s.schedule,
+			s.start.Local().Format("Mon Jan 2 3:04 PM"),
+			s.end.Local().Format("Mon Jan 2 3:04 PM"),
+			until)
+	}
+}
+
+func shortScheduleName(name string) string {
+	if idx := strings.LastIndex(name, "/"); idx >= 0 {
+		return name[idx+1:]
+	}
+	return name
+}
+
+func formatDuration(d time.Duration) string {
+	if d < 0 {
+		d = -d
+	}
+	totalMinutes := int(math.Round(d.Minutes()))
+	days := totalMinutes / (60 * 24)
+	hours := (totalMinutes % (60 * 24)) / 60
+	minutes := totalMinutes % 60
+
+	var parts []string
+	if days > 0 {
+		parts = append(parts, fmt.Sprintf("%dd", days))
+	}
+	if hours > 0 {
+		parts = append(parts, fmt.Sprintf("%dh", hours))
+	}
+	if days == 0 && minutes > 0 {
+		parts = append(parts, fmt.Sprintf("%dm", minutes))
+	}
+	if len(parts) == 0 {
+		return "0m"
+	}
+	return strings.Join(parts, " ")
 }
 
 func selfUpdate() {

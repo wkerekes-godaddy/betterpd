@@ -54,6 +54,9 @@ Alternatively, set `PAGERDUTY_TOKEN` as an environment variable and edit `config
 
 ```
 betterpd              # start the dashboard
+betterpd next         # show your next on-call shift
+betterpd blame        # show on-call schedule changes
+betterpd stats        # show incident statistics
 betterpd --config     # interactive setup
 betterpd --help       # show help
 ```

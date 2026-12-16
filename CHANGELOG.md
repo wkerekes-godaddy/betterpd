@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.4.3
+### 12/16/2026
+- Add `betterpd next` subcommand to show your next on-call shift
+- Shows if you're currently on call and when your next shift starts
+- Supports `--days N` flag to control look-ahead window (default 14 days)
+
 ## v0.4.2
 ### 12/15/2026
 - Show re-alert countdown on acknowledged incidents in list and detail views
