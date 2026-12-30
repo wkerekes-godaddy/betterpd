@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.4.4
+### 12/30/2026
+- Add `--date YYYY-MM-DD` flag to `betterpd stats` to show stats for a single day
+- Add `--until YYYY-MM-DD` flag to `betterpd stats` to set an end date for the range
+- Combine `--since` and `--until` for arbitrary date ranges (e.g. `--since 2026-12-01 --until 2026-12-15`)
+
 ## v0.4.3
 ### 12/16/2026
 - Add `betterpd next` subcommand to show your next on-call shift

@@ -32,6 +32,8 @@ Usage:
   betterpd stats        Show incident statistics
   betterpd stats --days N  Show stats from the last N days (default 30)
   betterpd stats --since YYYY-MM-DD  Show stats since a specific date
+  betterpd stats --until YYYY-MM-DD  Show stats up to a specific date
+  betterpd stats --date YYYY-MM-DD   Show stats for a single day
   betterpd stats --today    Show stats for today only
   betterpd next         Show your next on-call shift
   betterpd next --days N   Look-ahead window in days (default 14)
@@ -252,22 +254,53 @@ func runStats() {
 	fs := flag.NewFlagSet("stats", flag.ExitOnError)
 	days := fs.Int("days", 30, "Show stats from the last N days")
 	since := fs.String("since", "", "Show stats since a specific date (YYYY-MM-DD)")
+	until := fs.String("until", "", "Show stats up to a specific date (YYYY-MM-DD)")
+	date := fs.String("date", "", "Show stats for a single day (YYYY-MM-DD)")
 	today := fs.Bool("today", false, "Show stats for today only")
 	fs.Parse(os.Args[2:])
 
-	var sinceTime time.Time
-	if *today {
-		y, m, d := time.Now().Date()
-		sinceTime = time.Date(y, m, d, 0, 0, 0, 0, time.Local)
-	} else if *since != "" {
-		t, err := time.Parse("2006-01-02", *since)
+	if *date != "" && (*since != "" || *until != "") {
+		fmt.Fprintln(os.Stderr, "Cannot use --date with --since or --until")
+		os.Exit(1)
+	}
+
+	now := time.Now()
+	var sinceTime, untilTime time.Time
+
+	if *date != "" {
+		t, err := time.Parse("2006-01-02", *date)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "Invalid date format: %s (expected YYYY-MM-DD)\n", *since)
+			fmt.Fprintf(os.Stderr, "Invalid date format: %s (expected YYYY-MM-DD)\n", *date)
 			os.Exit(1)
 		}
 		sinceTime = t
+		untilTime = t.AddDate(0, 0, 1)
+	} else if *today {
+		y, m, d := now.Date()
+		sinceTime = time.Date(y, m, d, 0, 0, 0, 0, time.Local)
+		untilTime = sinceTime.AddDate(0, 0, 1)
 	} else {
-		sinceTime = time.Now().Add(-time.Duration(*days) * 24 * time.Hour)
+		if *since != "" {
+			t, err := time.Parse("2006-01-02", *since)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "Invalid date format: %s (expected YYYY-MM-DD)\n", *since)
+				os.Exit(1)
+			}
+			sinceTime = t
+		} else {
+			sinceTime = now.Add(-time.Duration(*days) * 24 * time.Hour)
+		}
+
+		if *until != "" {
+			t, err := time.Parse("2006-01-02", *until)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "Invalid date format: %s (expected YYYY-MM-DD)\n", *until)
+				os.Exit(1)
+			}
+			untilTime = t.AddDate(0, 0, 1)
+		} else {
+			untilTime = now
+		}
 	}
 
 	db, err := stats.OpenDB()
@@ -277,19 +310,21 @@ func runStats() {
 	}
 	defer db.Close()
 
-	s, err := db.QueryStats(sinceTime)
+	s, err := db.QueryStats(sinceTime, untilTime)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error querying stats: %v\n", err)
 		os.Exit(1)
 	}
 
 	var header string
-	if *today {
-		header = fmt.Sprintf("Incident Stats (today, %s)", time.Now().Format("Mon Jan 2"))
+	if *date != "" {
+		header = fmt.Sprintf("Incident Stats (%s)", sinceTime.Format("Mon Jan 2, 2006"))
+	} else if *today {
+		header = fmt.Sprintf("Incident Stats (today, %s)", now.Format("Mon Jan 2"))
 	} else {
-		displayDays := *days
-		if *since != "" {
-			displayDays = int(time.Since(sinceTime).Hours()/24) + 1
+		displayDays := int(untilTime.Sub(sinceTime).Hours()/24)
+		if displayDays < 1 {
+			displayDays = 1
 		}
 		header = fmt.Sprintf("Incident Stats (last %d days)", displayDays)
 	}

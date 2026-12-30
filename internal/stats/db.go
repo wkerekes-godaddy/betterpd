@@ -116,9 +116,10 @@ type DayOfWeekCount struct {
 	Avg   float64
 }
 
-func (d *DB) QueryStats(since time.Time) (Stats, error) {
+func (d *DB) QueryStats(since, until time.Time) (Stats, error) {
 	sinceStr := since.UTC().Format(time.RFC3339)
-	days := int(time.Since(since).Hours()/24)
+	untilStr := until.UTC().Format(time.RFC3339)
+	days := int(until.Sub(since).Hours()/24)
 	if days < 1 {
 		days = 1
 	}
@@ -127,7 +128,8 @@ func (d *DB) QueryStats(since time.Time) (Stats, error) {
 	s.Days = days
 
 	err := d.db.QueryRow(
-		`SELECT COUNT(*) FROM incidents WHERE created_at >= ?`, sinceStr,
+		`SELECT COUNT(*) FROM incidents WHERE created_at >= ? AND created_at < ?`,
+		sinceStr, untilStr,
 	).Scan(&s.Total)
 	if err != nil {
 		return s, err
@@ -143,9 +145,9 @@ func (d *DB) QueryStats(since time.Time) (Stats, error) {
 	var busiestDate string
 	err = d.db.QueryRow(`
 		SELECT DATE(created_at) as d, COUNT(*) as c
-		FROM incidents WHERE created_at >= ?
+		FROM incidents WHERE created_at >= ? AND created_at < ?
 		GROUP BY d ORDER BY c DESC LIMIT 1
-	`, sinceStr).Scan(&busiestDate, &s.BusiestCount)
+	`, sinceStr, untilStr).Scan(&busiestDate, &s.BusiestCount)
 	if err != nil && err != sql.ErrNoRows {
 		return s, err
 	}
@@ -158,9 +160,9 @@ func (d *DB) QueryStats(since time.Time) (Stats, error) {
 	// Top services
 	rows, err := d.db.Query(`
 		SELECT service_name, COUNT(*) as c
-		FROM incidents WHERE created_at >= ?
+		FROM incidents WHERE created_at >= ? AND created_at < ?
 		GROUP BY service_name ORDER BY c DESC LIMIT 10
-	`, sinceStr)
+	`, sinceStr, untilStr)
 	if err != nil {
 		return s, err
 	}
@@ -190,9 +192,9 @@ func (d *DB) QueryStats(since time.Time) (Stats, error) {
 				WHEN 6 THEN 'Sat'
 			END as dow,
 			COUNT(*) as c
-		FROM incidents WHERE created_at >= ?
+		FROM incidents WHERE created_at >= ? AND created_at < ?
 		GROUP BY dow ORDER BY c DESC
-	`, sinceStr)
+	`, sinceStr, untilStr)
 	if err != nil {
 		return s, err
 	}
@@ -203,8 +205,7 @@ func (d *DB) QueryStats(since time.Time) (Stats, error) {
 		if err := dowRows.Scan(&dc.Day, &dc.Count); err != nil {
 			return s, err
 		}
-		// Count how many of this weekday fell in the range
-		weekdays := countWeekday(dc.Day, since, time.Now())
+		weekdays := countWeekday(dc.Day, since, until)
 		if weekdays > 0 {
 			dc.Avg = float64(dc.Count) / float64(weekdays)
 		}
